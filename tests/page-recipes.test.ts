@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { isOverlayBlock } from "../src/lib/blocks";
 import { presetSets } from "../src/lib/layout-presets";
 import { isComponentKind, kindNames, newLayoutNode, validLayoutDocument, type LayoutDocument } from "../src/lib/page-layout";
-import { applyBrand, autoRecipe, buildRecipe, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
+import { recipeCopy } from "../src/lib/page-recipe-copy";
+import { applyBrand, autoRecipe, buildRecipe, drawSteps, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
 
 const doc = (nodes: LayoutDocument["nodes"]): LayoutDocument => ({ version: 1, menu: "overlay", nodes });
 // A repeatable stand-in for Math.random.
@@ -66,6 +67,51 @@ describe("page recipes", () => {
     expect(named.find(n => n.kind === "footer")?.footer?.logoText).toBe("순자네 꽃집");
     expect(named.find(n => n.kind === "footer")?.footer?.copyright).toContain("순자네 꽃집");
     expect(validLayoutDocument(doc(applyBrand(built, "가".repeat(60), "overlay")))).toBe(true);
+  });
+
+  it("redraws the structure of a named recipe on every take while keeping the frame of a normal page", () => {
+    for (const recipe of recipesFor("web")) {
+      const orders = new Set<string>();
+      for (let seed = 1; seed <= 80; seed++) {
+        const kinds = drawSteps(recipe, seeded(seed)).map(step => step.kind);
+        expect(kinds[0], recipe.key).toBe("header");
+        expect(kinds[1], recipe.key).toBe("hero");
+        expect(kinds.at(-1), recipe.key).toBe("footer");
+        expect(kinds.length, `${recipe.key}: ${kinds.join()}`).toBeGreaterThanOrEqual(recipe.min ?? 0);
+        expect(new Set(kinds).size).toBe(kinds.length);
+        orders.add(kinds.join());
+      }
+      expect(orders.size, recipe.key).toBeGreaterThan(8);
+    }
+    // A shop page always says where the shop is.
+    for (let seed = 1; seed <= 40; seed++) expect(drawSteps(pageRecipes.find(r => r.key === "shop")!, seeded(seed)).some(step => step.kind === "location")).toBe(true);
+  });
+
+  it("writes copy for the recipe's purpose and draws other words on later takes", () => {
+    const shop = pageRecipes.find(r => r.key === "shop")!;
+    const first = buildRecipe(shop, { menu: "overlay" });
+    expect(first.find(n => n.kind === "hero")?.hero?.title).toBe("매일 정성껏 준비하는 우리 가게");
+    expect(first.find(n => n.kind === "header")?.header?.items.map(item => item.label)).toEqual(["가게 소개", "상품", "후기", "오시는 길"]);
+    const rows = first.find(n => n.kind === "split")?.block?.rows as { title: string }[];
+    expect(rows.map(row => row.title)).not.toContain("기술로 만드는 차이");
+    const titles = new Set(Array.from({ length: 40 }, (_, i) => buildRecipe(shop, { menu: "overlay", vary: true, rand: seeded(i + 1) }).find(n => n.kind === "hero")?.hero?.title));
+    expect(titles.size).toBeGreaterThan(2);
+  });
+
+  it("leaves a menu the person renamed alone", () => {
+    const header = newLayoutNode("header");
+    header.header = { ...header.header!, items: header.header!.items.map((item, i) => (i ? item : { ...item, label: "꽃다발" })) };
+    const built = buildRecipe(pageRecipes.find(r => r.key === "shop")!, { menu: "overlay", header });
+    expect(built[0].header?.items[0].label).toBe("꽃다발");
+    expect(built[0].header?.items[1].label).toBe(header.header!.items[1].label);
+  });
+
+  it("only writes copy onto settings the component has, for every set and every style", () => {
+    for (const [purpose, set] of Object.entries(recipeCopy)) for (const [kind, copies] of Object.entries(set)) for (const copy of copies) {
+      const node = newLayoutNode(kind as "hero");
+      const config = (node.block ?? node[kind as "hero"]) as unknown as Record<string, unknown>;
+      for (const key of Object.keys(copy)) expect(key in config, `${purpose}.${kind}.${key}`).toBe(true);
+    }
   });
 
   it("auto-completes a natural page for every draw: framed, long enough, no section twice, always valid", () => {
