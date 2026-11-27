@@ -204,3 +204,10 @@ button.lb-root-drop:focus-visible{outline:2px solid #6b6bf2;outline-offset:1px}
 .lb-start-name>small{font-size:11.5px;font-weight:400;color:#8a8a96}
 .lb-stage-description[data-hint]>span{padding:5px 11px;border-radius:999px;background:#fff;border:1px solid #e1e1e8;color:#3c3c46;font-size:12.5px;font-weight:500}
 .lb-container-actions{margin-top:10px}
+/* PC and phone side by side from the start: the phone keeps a narrow column and the PC takes the rest.
+   When the stage is too narrow for both, only the screen being edited shows. */
+.lb-compare>.lb-device-area:last-child{flex:0 0 clamp(220px,27%,330px)}
+.lb-steps button>svg{flex-shrink:0}
+.lb-steps button:disabled{opacity:.45;cursor:default}
+.lb-stage-footer>small{color:#a4a4ae;font-size:11.5px}
+@media(max-width:1100px){.lb-compare>.lb-device-area:not(.active){display:none}.lb-compare>.lb-device-area:last-child{flex:1}}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isOverlayBlock } from "../src/lib/blocks";
 import { presetSets } from "../src/lib/layout-presets";
 import { isComponentKind, kindNames, newLayoutNode, validLayoutDocument, type LayoutDocument } from "../src/lib/page-layout";
-import { applyBrand, buildRecipe, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
+import { applyBrand, autoRecipe, buildRecipe, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
 
 const doc = (nodes: LayoutDocument["nodes"]): LayoutDocument => ({ version: 1, menu: "overlay", nodes });
 // A repeatable stand-in for Math.random.
@@ -66,6 +66,37 @@ describe("page recipes", () => {
     expect(named.find(n => n.kind === "footer")?.footer?.logoText).toBe("순자네 꽃집");
     expect(named.find(n => n.kind === "footer")?.footer?.copyright).toContain("순자네 꽃집");
     expect(validLayoutDocument(doc(applyBrand(built, "가".repeat(60), "overlay")))).toBe(true);
+  });
+
+  it("auto-completes a natural page for every draw: framed, long enough, no section twice, always valid", () => {
+    const orders = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) {
+      const web = autoRecipe("web", seeded(seed));
+      const kinds = web.steps.map(step => step.kind);
+      expect(kinds[0]).toBe("header");
+      expect(kinds[1]).toBe("hero");
+      expect(kinds.at(-1)).toBe("footer");
+      expect(kinds.length, kinds.join()).toBeGreaterThanOrEqual(6);
+      expect(kinds.length).toBeLessThanOrEqual(11);
+      expect(new Set(kinds).size).toBe(kinds.length);
+      expect(kinds.every(kind => isComponentKind(kind) && !isOverlayBlock(kind))).toBe(true);
+      expect(validLayoutDocument(doc(buildRecipe(web, { menu: "overlay", vary: true, rand: seeded(seed + 1000) })))).toBe(true);
+      orders.add(kinds.join());
+      const app = autoRecipe("app", seeded(seed)).steps.map(step => step.kind);
+      expect(["header", "appbar"]).toContain(app[0]);
+      expect(app.at(-1)).toBe("floating");
+      expect(app.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(app).size).toBe(app.length);
+      expect(validLayoutDocument(doc(buildRecipe(autoRecipe("app", seeded(seed)), { menu: "overlay", vary: true, rand: seeded(seed + 1000) })))).toBe(true);
+    }
+    // Far more structures than the named recipes, before styles are even drawn.
+    expect(orders.size).toBeGreaterThan(60);
+  });
+
+  it("only names auto-complete styles its components really have", () => {
+    for (let seed = 1; seed <= 300; seed++) for (const platform of ["web", "app"] as const) for (const step of autoRecipe(platform, seeded(seed)).steps) for (const key of step.pick ?? []) {
+      if (key !== "default") expect(presetSets[step.kind]?.presets.some(p => p.key === key), `${step.kind}.${key}`).toBe(true);
+    }
   });
 
   it("draws a recipe for the platform and avoids the one just shown", () => {

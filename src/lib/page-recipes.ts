@@ -61,6 +61,58 @@ export function pickRecipe(platform: RecipePlatform, rand: () => number = Math.r
   return draw(others.length ? others : all, rand);
 }
 
+// Auto-complete: a page drawn from the usual shape of a landing page (or an app home) instead of a
+// fixed recipe, so every draw gives another natural order of sections. Each slot names the role a
+// section plays and how often a page has one; the sections that can play it are in `autoPools`.
+type AutoSlot = [pool: string, chance: number];
+const autoPools: Record<string, RecipeStep[]> = {
+  header: [s("header", "minimal", "center", "corporate", "commerce", "default")],
+  hero: [s("hero", "default", "split", "text", "brand", "band", "notice")],
+  trust: [s("logos"), s("stats"), s("marquee", "logos", "keywords", "band")],
+  feature: [s("cards", "features", "grid", "overlay", "list", "stagger"), s("split"), s("steps"), s("tabs")],
+  showcase: [s("gallery"), s("productlist"), s("video", "contained", "split"), s("cards", "slider", "overlay", "stagger")],
+  proof: [s("reviews"), s("team"), s("faq")],
+  offer: [s("pricing"), s("promo"), s("table", "compare", "cards")],
+  contact: [s("form"), s("location"), s("newsletter")],
+  cta: [s("cta", "band", "boxed", "split", "banner", "image")],
+  footer: [s("footer", "info", "columns", "brand", "minimal", "newsletter", "cta")],
+  appTop: [s("header", "default"), s("appbar", "large", "center", "brand")],
+  appSearch: [s("search", "pill", "box")],
+  appBanner: [s("banners", "peek", "strip", "square")],
+  appMenu: [s("iconmenu", "grid", "circle", "scroll")],
+  appFeed: [s("cards", "slider", "list", "grid"), s("productlist", "shop", "minimal", "cart"), s("ranking"), s("coupons"), s("reviews", "slider", "grid"), s("feed")],
+  appTabs: [s("floating", "tabbar")],
+};
+const autoShapes: Record<RecipePlatform, AutoSlot[]> = {
+  web: [["header", 1], ["hero", 1], ["trust", .55], ["feature", 1], ["showcase", .6], ["feature", .35], ["proof", .75], ["offer", .4], ["contact", .45], ["cta", .7], ["footer", 1]],
+  app: [["appTop", 1], ["appSearch", .7], ["appBanner", .75], ["appMenu", .65], ["appFeed", 1], ["appFeed", .6], ["appFeed", .25], ["appTabs", 1]],
+};
+// Fewest sections an auto-completed page may have; skipped slots are drawn again until it gets there.
+const autoMinimum: Record<RecipePlatform, number> = { web: 6, app: 4 };
+export const AUTO_RECIPE_KEY = "auto";
+
+export function autoRecipe(platform: RecipePlatform, rand: () => number = Math.random): PageRecipe {
+  const shape = autoShapes[platform];
+  const picked = shape.map(([, chance]) => rand() < chance);
+  const steps = (): RecipeStep[] => {
+    const used = new Set<LayoutKind>();
+    return shape.flatMap(([pool], i) => {
+      if (!picked[i]) return [];
+      const free = autoPools[pool].filter(step => !used.has(step.kind));
+      if (!free.length) return [];
+      const step = draw(free, rand);
+      used.add(step.kind);
+      return [step];
+    });
+  };
+  let page = steps();
+  // Too short to read as a page: switch skipped slots on, in page order, until it is long enough.
+  for (let i = 0; page.length < autoMinimum[platform] && i < shape.length; i++) {
+    if (!picked[i]) { picked[i] = true; page = steps(); }
+  }
+  return { key: AUTO_RECIPE_KEY, name: "자동 완성", note: "누를 때마다 다른 구성", platform, steps: page };
+}
+
 // The page a recipe makes. `vary` draws each section's style at random; otherwise the recipe's own
 // first choice is used. An existing header is restyled in place so its brand and menu survive.
 export function buildRecipe(recipe: PageRecipe, options: { menu: HeaderMobileMenu; header?: LayoutNode; vary?: boolean; rand?: () => number }): LayoutNode[] {

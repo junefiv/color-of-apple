@@ -5,7 +5,7 @@ import Link from "next/link";
 import { captureExport } from "@/lib/html-export";
 import { appendToZip, dataUrlBytes } from "@/lib/zip-append";
 import { useAuth } from "@/components/auth/auth-provider";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, Bot, Code2, Columns2, Columns3, Dices, Grid2x2, LayoutTemplate, Rows2, Download, FileCode2, FileJson, Frame, Lock, GripVertical, Image as ImageIcon, LayoutGrid, Layers, Megaphone, MousePointerClick, PanelBottom, Menu, Monitor, Plus, Redo2, RotateCcw, Smartphone, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Bot, Code2, Columns2, Columns3, Dices, Grid2x2, LayoutTemplate, Rows2, Download, FileCode2, FileJson, Frame, Lock, GripVertical, Image as ImageIcon, LayoutGrid, Layers, Megaphone, MousePointerClick, PanelBottom, Menu, Monitor, Plus, Redo2, RotateCcw, Smartphone, Trash2, Undo2 } from "lucide-react";
 import { HeaderFrame } from "./header-frame";
 import { HeaderSettings } from "./header-settings";
 import { HeroFrame } from "./hero-frame";
@@ -36,7 +36,7 @@ import { setImage, withBlockDefaults } from "@/lib/block-schema";
 import { headerItems, type HeaderMobileMenu } from "@/lib/header-config";
 import { withHeroDefaults } from "@/lib/hero-config";
 import { headerOf, presetSets } from "@/lib/layout-presets";
-import { applyBrand, buildRecipe, pickRecipe, plainNames, recipeByKey, suggestNext } from "@/lib/page-recipes";
+import { applyBrand, autoRecipe, buildRecipe, plainNames, recipeByKey, suggestNext } from "@/lib/page-recipes";
 import { readImageFile } from "@/lib/image-data";
 import { surfaceColors } from "@/lib/section-surface";
 import { applyLayoutPreset, findLayoutNode, insertLayoutNode, isComponentKind, isContainerKind, isLayoutPreset, isPageOnly, layoutFlow, layoutPresets, newCell, parentOf, type LayoutPresetKey, kindNames, migrateLayoutDocument, paddedComponent, pageOf, type LayoutKind, type PageFrame, moveLayoutNode, newLayoutNode, removeLayoutNode, resolveLayout, updateLayoutNode, validLayoutDocument, type Insets, type LayoutDocument, type LayoutNode, type LayoutStyle } from "@/lib/page-layout";
@@ -104,7 +104,6 @@ export function LayoutBuilder({ platform }: { platform: "web" | "app" }) {
 function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   const [doc, setDoc] = useState<LayoutDocument>(emptyDocument);
   const [selected, setSelected] = useState("");
-  const [phase, setPhase] = useState<"desktop" | "responsive">("desktop");
   const [device, setDevice] = useState<Device>(platform === "app" ? "mobile" : "desktop");
   const [past, setPast] = useState<LayoutDocument[]>([]);
   const [future, setFuture] = useState<LayoutDocument[]>([]);
@@ -364,18 +363,17 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     const siblings = parent ? findLayoutNode(doc.nodes, parent)!.children : doc.nodes;
     return { parent, before: siblings[siblings.findIndex(n => n.id === node.id) + 1]?.id };
   }
-  // Fills the page from a recipe, or from one drawn at random when no key is given. The page keeps
-  // its own header (restyled), and the whole fill is one undo step.
+  // Fills the page from a recipe, or auto-completes it (a freshly drawn structure and styles) when no
+  // key is given. The page keeps its own header (restyled), and the whole fill is one undo step.
   function fill(key: string | null, vary: boolean, brand = "") {
-    const from = fills.get(doc);
-    const recipe = key ? recipeByKey(key) : pickRecipe(platform, Math.random, from?.surprise ? from.key : undefined);
+    const recipe = key ? recipeByKey(key) : autoRecipe(platform);
     if (!recipe) return;
     const next = { ...doc, nodes: applyBrand(buildRecipe(recipe, { menu: doc.menu, header: doc.nodes.find(n => n.kind === "header"), vary }), brand, doc.menu) };
     fills.set(next, { key: recipe.key, surprise: !key });
     commit(next); setSelected(""); setStartOpen(false);
-    setNotice(`‘${recipe.name}’ 구성으로 채웠어요`);
+    setNotice(key ? `‘${recipe.name}’ 구성으로 채웠어요` : `구역 ${next.nodes.length}개로 자동 완성해 채웠어요`);
   }
-  // Another take: a different recipe after "fill it for me", the same recipe in other styles otherwise.
+  // Another take: a new structure after auto-complete, the same recipe in other styles otherwise.
   function another() { const from = fills.get(doc); if (from) fill(from.surprise ? null : from.key, true); }
   // One click adds a suggested section in its default style, above a footer that closes the page.
   function quickAdd(kind: LayoutKind) {
@@ -395,7 +393,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   function setPage(patch: Partial<PageFrame>) {
     commit({ ...doc, page: { ...pageFrame, ...patch } });
     // The PC artboard edits mobile values only while it shows a column, so follow the mode switch.
-    if (patch.mode && phase === "desktop") setDevice(patch.mode === "column" ? "mobile" : "desktop");
+    if (patch.mode) setDevice(patch.mode === "column" ? "mobile" : "desktop");
   }
   // Dragging a handle updates the document live and records one undo step when released.
   // Width only applies to layers inside another layer; page-level width comes from the page frame.
@@ -489,7 +487,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
       onPick={kind => { const layout = kind.slice(7); if (kind.startsWith("layout:") && isLayoutPreset(layout)) addLayout(layout); else setPicker({ kind: kind as LayoutKind, anchor: library }); setLibrary(null); }} />}
     {picker && pickerSet && <PresetPopover title={`${pickerSet.title} 스타일`} note={picker.node ? "눌러서 크게 본 뒤 ‘이 스타일로 바꾸기’를 누르세요. 내가 쓴 문구와 이미지는 그대로 남아요." : "눌러서 크게 본 뒤 ‘이 스타일로 추가’를 누르세요. 두 번 누르면 바로 추가돼요."}
       anchor={picker.anchor} choices={pickerChoices} onPick={pickStyle} onClose={() => setPicker(null)} action={picker.node ? "이 스타일로 바꾸기" : "이 스타일로 추가"} />}
-    <div className="lb-toolbar"><div className="lb-history"><button aria-label="배치 실행 취소" title="실행 취소 · Ctrl+Z" disabled={!past.length} onClick={undo}><Undo2 size={14} /></button><button aria-label="배치 다시 실행" title="다시 실행 · Ctrl+Shift+Z" disabled={!future.length} onClick={redo}><Redo2 size={14} /></button><span /><button className="lb-recipe-open" title="추천 구성으로 한 번에 채우기" aria-haspopup="dialog" onClick={() => setStartOpen(true)}><LayoutTemplate size={14} /><b>추천 구성</b></button>{fills.has(doc) && <button className="lb-recipe-again" title="같은 방식으로 다른 구성 보기" onClick={another}><Dices size={14} /><b>다른 안 보기</b></button>}</div><div className="lb-steps">{platform === "web" ? <><button aria-pressed={phase === "desktop"} onClick={() => { setPhase("desktop"); setDevice("desktop"); }}><span>1</span>PC 만들기</button><ChevronRight size={12} /><button aria-pressed={phase === "responsive"} onClick={() => { setPhase("responsive"); setDevice("mobile"); }}><span>2</span>모바일 다듬기</button></> : <span className="lb-app-label"><Smartphone size={14} />앱 화면 만들기 · 375 × 667</span>}</div><details className="lb-file-menu"><summary className="lb-export"><Download size={14} /><span>내보내기</span><ChevronDown size={12} /></summary><div role="menu">
+    <div className="lb-toolbar"><div className="lb-history"><button aria-label="배치 실행 취소" title="실행 취소 · Ctrl+Z" disabled={!past.length} onClick={undo}><Undo2 size={14} /></button><button aria-label="배치 다시 실행" title="다시 실행 · Ctrl+Shift+Z" disabled={!future.length} onClick={redo}><Redo2 size={14} /></button><span /><button className="lb-recipe-open" title="추천 구성으로 한 번에 채우기" aria-haspopup="dialog" onClick={() => setStartOpen(true)}><LayoutTemplate size={14} /><b>추천 구성</b></button>{fills.has(doc) && <button className="lb-recipe-again" title="누를 때마다 다른 구성과 스타일로 다시 채워요" onClick={another}><Dices size={14} /><b>다른 안 보기</b></button>}</div><div className="lb-steps" role="group" aria-label="편집할 화면">{platform === "web" ? <><button aria-pressed={device === "desktop" && !column} disabled={column} title="PC 화면의 배치를 고쳐요" onClick={() => setDevice("desktop")}><Monitor size={14} />PC 편집</button><button aria-pressed={device === "mobile"} title="모바일에서만 달라지는 배치를 고쳐요" onClick={() => setDevice("mobile")}><Smartphone size={14} />모바일 편집</button></> : <span className="lb-app-label"><Smartphone size={14} />앱 화면 만들기 · 375 × 667</span>}</div><details className="lb-file-menu"><summary className="lb-export"><Download size={14} /><span>내보내기</span><ChevronDown size={12} /></summary><div role="menu">
       {!pro && <div className="lb-file-pro"><Lock size={13} /><span><b>내보내기는 Pro에서 열려요</b><small>무료 플랜에서는 만들고 저장까지 할 수 있어요.</small></span><Link href="/pricing">요금제 보기</Link></div>}
       {EXPORTS.map(item => <button key={item.format} role="menuitem" disabled={!pro || !!exporting || !doc.nodes.length} onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; setExporting(item.format); }}><item.icon size={14} /><span><b>{item.name}{!pro && <i className="lb-pro-tag">Pro</i>}</b><small>{item.note}</small></span></button>)}
       <button role="menuitem" disabled={!pro} onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; exportLayout(); }}><FileJson size={14} /><span><b>구조 JSON{!pro && <i className="lb-pro-tag">Pro</i>}</b><small>백업하거나 다른 브라우저로 옮길 때</small></span></button>
@@ -532,10 +530,10 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
       </div> : platform === "web" ? <PageSettings page={pageFrame} onChange={setPage} brand={pageBrand(doc)} focus={focus?.node === "page" ? focus : undefined} /> : <div className="lb-selection-hint"><Frame size={24} strokeWidth={1} /><p>레이어를 선택하면<br />배치와 간격을 조정할 수 있어요.</p></div>}
     </aside><div className="lb-stage-area" data-trash={trash ? true : undefined} onDragOver={trackTrash} onDrop={dropInTrash}>
       {trash && <div className="lb-trash-hint" role="status"><Trash2 size={14} />여기서 놓으면 레이어가 삭제돼요</div>}
-      {notice && !removed && !trash && <div className="lb-toast" role="status">{notice}{fills.has(doc) && notice.includes("채웠어요") && <button onClick={another}>다른 안 보기</button>}{(notice.includes("불러왔어요") || notice.includes("채웠어요")) && <button onClick={() => { undo(); setNotice(""); }}>되돌리기</button>}</div>}{removed && !trash && <div className="lb-toast" role="status">‘{removed}’ 레이어를 삭제했어요<button onClick={() => { undo(); setRemoved(null); }}>되돌리기</button></div>}{startOpen && ready && <StartSheet platform={platform} replacing={doc.nodes.length > 1} brand={pageBrand(doc) === "Brand" ? "" : pageBrand(doc)} onSurprise={brand => fill(null, true, brand)} onRecipe={(key, brand) => fill(key, false, brand)} onClose={() => setStartOpen(false)} />}<div className="lb-stage-description" data-hint={doc.nodes.length > 1 || undefined}><span>{doc.nodes.length > 1 ? "고칠 글자나 사진을 화면에서 누르면, 왼쪽에 그 칸이 바로 열려요." : platform === "app" ? "폰 프레임에서 바로 구성하세요." : phase === "desktop" ? "PC의 구조부터 만드세요. 다음 단계에서 모바일을 다듬습니다." : "같은 구조, 다른 배치. PC와 비교하며 모바일만 조정하세요."}</span>{emptyCells.length > 0 && <button type="button" className="lb-empty-note" onClick={e => openLibrary(e.currentTarget, emptyCells[0].id)}>빈 칸 {emptyCells.length}개 · 채우기</button>}<small>{ready ? status : "불러오는 중"}</small></div><div className={`lb-artboards ${phase === "responsive" && platform === "web" ? "lb-compare" : ""}`}>
+      {notice && !removed && !trash && <div className="lb-toast" role="status">{notice}{fills.has(doc) && notice.includes("채웠어요") && <button onClick={another}>다른 안 보기</button>}{(notice.includes("불러왔어요") || notice.includes("채웠어요")) && <button onClick={() => { undo(); setNotice(""); }}>되돌리기</button>}</div>}{removed && !trash && <div className="lb-toast" role="status">‘{removed}’ 레이어를 삭제했어요<button onClick={() => { undo(); setRemoved(null); }}>되돌리기</button></div>}{startOpen && ready && <StartSheet platform={platform} replacing={doc.nodes.length > 1} brand={pageBrand(doc) === "Brand" ? "" : pageBrand(doc)} onSurprise={brand => fill(null, true, brand)} onRecipe={(key, brand) => fill(key, false, brand)} onClose={() => setStartOpen(false)} />}<div className="lb-stage-description" data-hint={doc.nodes.length > 1 || undefined}><span>{doc.nodes.length > 1 ? "고칠 글자나 사진을 화면에서 누르면, 왼쪽에 그 칸이 바로 열려요." : platform === "app" ? "폰 프레임에서 바로 구성하세요." : device === "desktop" ? "PC와 모바일을 나란히 보며 만드세요. PC에서 넣은 구역은 모바일에도 들어가요." : "같은 구조, 다른 배치. 여기서 바꾼 값은 모바일에만 적용돼요."}</span>{emptyCells.length > 0 && <button type="button" className="lb-empty-note" onClick={e => openLibrary(e.currentTarget, emptyCells[0].id)}>빈 칸 {emptyCells.length}개 · 채우기</button>}<small>{ready ? status : "불러오는 중"}</small></div><div className={`lb-artboards ${platform === "web" ? "lb-compare" : ""}`}>
       {platform === "web" && <DeviceArtboard mobile={false} active={device === "desktop" || column} onActivate={() => setDevice(column ? "mobile" : "desktop")} onClear={() => setSelected("")} onPage={part => { setSelected(""); setFocus({ node: "page", part, at: ++focusCount.current }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, column)} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} />}
-      {(platform === "app" || phase === "responsive") && <DeviceArtboard mobile active={device === "mobile"} onActivate={() => setDevice("mobile")} onClear={() => setSelected("")} onPage={() => undefined} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, true)} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} />}
-    </div><div className="lb-stage-footer"><span><Frame size={12} />{platform === "app" ? "iPhone SE · 375 × 667" : "PC 1440 × 1024 · iPhone SE 375 × 667"}</span>{platform === "web" && <button onClick={() => { setPhase(phase === "desktop" ? "responsive" : "desktop"); setDevice(phase === "desktop" ? "mobile" : "desktop"); }}>{phase === "desktop" ? <>다음 · 모바일 다듬기<ArrowRight size={14} /></> : <><ArrowLeft size={14} />PC 편집으로</>}</button>}</div></div></div>
+      {<DeviceArtboard mobile active={device === "mobile"} onActivate={() => setDevice("mobile")} onClear={() => setSelected("")} onPage={() => undefined} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, true)} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} />}
+    </div><div className="lb-stage-footer"><span><Frame size={12} />{platform === "app" ? "iPhone SE · 375 × 667" : "PC 1440 × 1024 · iPhone SE 375 × 667"}</span>{platform === "web" && <small>화면을 누르면 그 화면을 편집해요</small>}</div></div></div>
     {exporting && <div ref={exportStage} className="lb-export-stage" aria-hidden inert>
       {(["desktop", "mobile"] as const).filter(d => platform === "web" || d === "mobile").map(d => <DeviceArtboard key={d} mobile={d === "mobile"} active={false} onActivate={NOOP} onClear={NOOP} onPage={NOOP} onStyle={NOOP} onResize={NOOP} resizing={null} doc={doc} selected="" onSelect={NOOP} onDrag={NOOP} hint={null} onHint={NOOP} onDropHint={NOOP} onLeave={NOOP} removing={null} imageOver={null} headerPreview="" onAdd={NOOP} suggest={[]} onQuick={NOOP} />)}
     </div>}

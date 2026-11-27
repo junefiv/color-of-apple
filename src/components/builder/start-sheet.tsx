@@ -28,7 +28,7 @@ export function StartSheet({ platform, replacing, brand, onSurprise, onRecipe, o
         <small>적어 두면 상단 메뉴와 하단 정보에 넣어 드려요.</small></label>
       <button type="button" className="lb-start-surprise" onClick={() => onSurprise(name)}>
         <Dices size={22} aria-hidden />
-        <span><b>알아서 채우기</b><small>한 번에 여러 구역을 채워요. ‘다른 안 보기’로 계속 바꿔 볼 수 있어요.</small></span>
+        <span><b>자동 완성</b><small>자연스러운 구조로 PC와 모바일을 한 번에 채워요. ‘다른 안 보기’를 누를 때마다 구조와 스타일이 달라져요.</small></span>
       </button>
       <h3>용도에 맞는 구성 고르기</h3>
       <div className="lb-start-recipes">{recipesFor(platform).map(recipe => <button key={recipe.key} type="button" onClick={() => onRecipe(recipe.key, name)}>
