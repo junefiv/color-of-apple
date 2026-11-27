@@ -132,6 +132,8 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   const [library, setLibrary] = useState<Anchor | null>(null);
   // The start sheet opens by itself on a page that has nothing but its starter header.
   const [startOpen, setStartOpen] = useState(false);
+  // Bumped by every recipe fill: the page under the previews is a new one, so they scroll back to its top.
+  const [toTop, setToTop] = useState(0);
   // Pages that came straight from a recipe fill: "another one" is on offer while the page is one of
   // them, including after undo or redo brings such a page back.
   const [fills] = useState(() => new WeakMap<LayoutDocument, { key: string; surprise: boolean }>());
@@ -370,7 +372,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     if (!recipe) return;
     const next = { ...doc, nodes: applyBrand(buildRecipe(recipe, { menu: doc.menu, header: doc.nodes.find(n => n.kind === "header"), vary }), brand, doc.menu) };
     fills.set(next, { key: recipe.key, surprise: !key });
-    commit(next); setSelected(""); setStartOpen(false);
+    commit(next); setSelected(""); setStartOpen(false); setToTop(count => count + 1);
     setNotice(key ? `‘${recipe.name}’ 구성으로 채웠어요` : `구역 ${next.nodes.length}개로 자동 완성해 채웠어요`);
   }
   // Another take: a new structure after auto-complete, the same recipe in other styles otherwise.
@@ -531,11 +533,11 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     </aside><div className="lb-stage-area" data-trash={trash ? true : undefined} onDragOver={trackTrash} onDrop={dropInTrash}>
       {trash && <div className="lb-trash-hint" role="status"><Trash2 size={14} />여기서 놓으면 레이어가 삭제돼요</div>}
       {notice && !removed && !trash && <div className="lb-toast" role="status">{notice}{fills.has(doc) && notice.includes("채웠어요") && <button onClick={another}>다른 안 보기</button>}{(notice.includes("불러왔어요") || notice.includes("채웠어요")) && <button onClick={() => { undo(); setNotice(""); }}>되돌리기</button>}</div>}{removed && !trash && <div className="lb-toast" role="status">‘{removed}’ 레이어를 삭제했어요<button onClick={() => { undo(); setRemoved(null); }}>되돌리기</button></div>}{startOpen && ready && <StartSheet platform={platform} replacing={doc.nodes.length > 1} brand={pageBrand(doc) === "Brand" ? "" : pageBrand(doc)} onSurprise={brand => fill(null, true, brand)} onRecipe={(key, brand) => fill(key, true, brand)} onClose={() => setStartOpen(false)} />}<div className="lb-stage-description" data-hint={doc.nodes.length > 1 || undefined}><span>{doc.nodes.length > 1 ? "고칠 글자나 사진을 화면에서 누르면, 왼쪽에 그 칸이 바로 열려요." : platform === "app" ? "폰 프레임에서 바로 구성하세요." : device === "desktop" ? "PC와 모바일을 나란히 보며 만드세요. PC에서 넣은 구역은 모바일에도 들어가요." : "같은 구조, 다른 배치. 여기서 바꾼 값은 모바일에만 적용돼요."}</span>{emptyCells.length > 0 && <button type="button" className="lb-empty-note" onClick={e => openLibrary(e.currentTarget, emptyCells[0].id)}>빈 칸 {emptyCells.length}개 · 채우기</button>}<small>{ready ? status : "불러오는 중"}</small></div><div className={`lb-artboards ${platform === "web" ? "lb-compare" : ""}`}>
-      {platform === "web" && <DeviceArtboard mobile={false} active={device === "desktop" || column} onActivate={() => setDevice(column ? "mobile" : "desktop")} onClear={() => setSelected("")} onPage={part => { setSelected(""); setFocus({ node: "page", part, at: ++focusCount.current }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, column)} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} />}
-      {<DeviceArtboard mobile active={device === "mobile"} onActivate={() => setDevice("mobile")} onClear={() => setSelected("")} onPage={() => undefined} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, true)} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} />}
+      {platform === "web" && <DeviceArtboard mobile={false} active={device === "desktop" || column} onActivate={() => setDevice(column ? "mobile" : "desktop")} onClear={() => setSelected("")} onPage={part => { setSelected(""); setFocus({ node: "page", part, at: ++focusCount.current }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, column)} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} toTop={toTop} />}
+      {<DeviceArtboard mobile active={device === "mobile"} onActivate={() => setDevice("mobile")} onClear={() => setSelected("")} onPage={() => undefined} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, true)} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} toTop={toTop} />}
     </div><div className="lb-stage-footer"><span><Frame size={12} />{platform === "app" ? "iPhone SE · 375 × 667" : "PC 1440 × 1024 · iPhone SE 375 × 667"}</span>{platform === "web" && <small>화면을 누르면 그 화면을 편집해요</small>}</div></div></div>
     {exporting && <div ref={exportStage} className="lb-export-stage" aria-hidden inert>
-      {(["desktop", "mobile"] as const).filter(d => platform === "web" || d === "mobile").map(d => <DeviceArtboard key={d} mobile={d === "mobile"} active={false} onActivate={NOOP} onClear={NOOP} onPage={NOOP} onStyle={NOOP} onResize={NOOP} resizing={null} doc={doc} selected="" onSelect={NOOP} onDrag={NOOP} hint={null} onHint={NOOP} onDropHint={NOOP} onLeave={NOOP} removing={null} imageOver={null} headerPreview="" onAdd={NOOP} suggest={[]} onQuick={NOOP} />)}
+      {(["desktop", "mobile"] as const).filter(d => platform === "web" || d === "mobile").map(d => <DeviceArtboard key={d} mobile={d === "mobile"} active={false} onActivate={NOOP} onClear={NOOP} onPage={NOOP} onStyle={NOOP} onResize={NOOP} resizing={null} doc={doc} selected="" onSelect={NOOP} onDrag={NOOP} hint={null} onHint={NOOP} onDropHint={NOOP} onLeave={NOOP} removing={null} imageOver={null} headerPreview="" onAdd={NOOP} suggest={[]} onQuick={NOOP} toTop={0} />)}
     </div>}
   </div>;
 }
@@ -554,11 +556,11 @@ const EXPORTS: { format: ExportKind; name: string; note: string; icon: typeof Co
   { format: "markdown", name: "AI용 브리프", note: "바이브코딩용 · AI에게 붙여 넣는 MD 파일", icon: Bot },
   { format: "html", name: "HTML 폴더", note: "index.html · 토큰 CSS · 이미지 ZIP", icon: FileCode2 },
 ];
-function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, onResize, resizing, doc, selected, onSelect, onDrag, onAdd, suggest, onQuick, headerPreview, hint, onHint, onDropHint, onLeave, removing, imageOver }: {
+function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, onResize, resizing, doc, selected, onSelect, onDrag, onAdd, suggest, onQuick, toTop, headerPreview, hint, onHint, onDropHint, onLeave, removing, imageOver }: {
   headerPreview: string; mobile: boolean; active: boolean; onActivate: () => void; onClear: () => void; onPage: (part: string) => void; resizing: Resizing | null;
   onStyle: (id: string, kind: LayoutKind, handle: Element) => void;
   onResize: (e: React.PointerEvent, id: string, axis: HandleAxis, box: DOMRect, scale: number, narrow: boolean) => void; doc: LayoutDocument; selected: string; onSelect: (id: string, part?: string) => void;
-  onDrag: (e: DragEvent, payload: { id: string }) => void; onAdd: (el: Element, target: string) => void; suggest: LayoutKind[]; onQuick: (kind: LayoutKind) => void;
+  onDrag: (e: DragEvent, payload: { id: string }) => void; onAdd: (el: Element, target: string) => void; suggest: LayoutKind[]; onQuick: (kind: LayoutKind) => void; toTop: number;
   hint: DropHint | null; onHint: (e: DragEvent, mobile: boolean) => void; onDropHint: (e: DragEvent, mobile: boolean) => void; onLeave: () => void; removing: string | null; imageOver: ImageSlot | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -574,6 +576,7 @@ function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, 
     measure(); const ro = new ResizeObserver(measure); ro.observe(el); return () => ro.disconnect();
   }, [width, height, mobile]);
   useEffect(() => () => cancelAnimationFrame(scroll.current.frame), []);
+  useEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [toTop]);
   // Holding a dragged layer near the top or bottom of the screen (or just past it) scrolls the page.
   // dragover keeps firing while the pointer rests, and the loop stops once it goes quiet.
   function edgeScroll(e: DragEvent) {
