@@ -7,7 +7,6 @@ import type { LayoutKind } from "./page-layout";
 type Fields = Record<string, unknown>;
 export type RecipeCopy = Partial<Record<LayoutKind, Fields[]>>;
 
-const menu = (...labels: string[]): Fields => ({ items: labels.map(label => ({ label, children: [] })) });
 const hero = (eyebrow: string, title: string, body: string, primary: string): Fields => ({ eyebrow, title, body, primary });
 const head = (eyebrow: string, title: string, desc = ""): Fields => ({ eyebrow, title, desc });
 const rows = (...list: [title: string, body: string][]): Fields => ({ rows: list.map(([title, body], i) => ({ eyebrow: `0${i + 1}`, title, body, cta: "" })) });
@@ -20,9 +19,24 @@ const reviews = (eyebrow: string, title: string, ...texts: string[]): Fields => 
 const promo = (badge: string, title: string, desc: string, button: string): Fields => ({ badge, title, desc, cta: button });
 const news = (title: string, desc: string, button: string): Fields => ({ eyebrow: "소식 받기", title, desc, button });
 
+// A page made here is a one-page site, so its header menu lists the sections that are really on the
+// page. Names are per section, a purpose's own wording first and the general one otherwise. A section
+// without a name (hero, logo and number bands, newsletter, footer) stays off the menu.
+export const menuNames: Record<string, Partial<Record<LayoutKind, string>>> = {
+  general: { split: "소개", about: "소개", cards: "서비스", tabs: "서비스", gallery: "갤러리", productlist: "상품", steps: "이용 방법", video: "영상", reviews: "후기", team: "팀",
+    pricing: "요금", table: "요금", promo: "이벤트", coupons: "혜택", faq: "자주 묻는 질문", location: "오시는 길", form: "문의", cta: "문의" },
+  shop: { split: "가게 소개", cards: "상품", gallery: "둘러보기", steps: "주문 방법", promo: "소식", reviews: "후기", location: "오시는 길" },
+  promo: { promo: "혜택", coupons: "쿠폰", cards: "상품", productlist: "상품", steps: "참여 방법", reviews: "후기", cta: "신청" },
+  service: { cards: "기능", tabs: "기능", split: "소개", steps: "사용 방법", reviews: "고객 후기", cta: "시작하기" },
+  company: { about: "회사 소개", split: "사업 영역", cards: "소식", steps: "연혁", team: "구성원", reviews: "고객 이야기" },
+  portfolio: { gallery: "작업", cards: "프로젝트", split: "작업 과정", about: "소개", steps: "진행 방식" },
+  store: { productlist: "상품", cards: "기획전", gallery: "룩북", cta: "회원 혜택" },
+};
+// Menu labels earlier builds wrote; a menu still made only of these (or of the names above) is ours to rebuild.
+export const legacyMenuLabels = ["이야기", "메뉴", "손님 후기", "찾아오는 길", "고객 사례", "도움말", "프로젝트", "하는 일", "이력", "연락", "신상품", "베스트", "고객센터", "전체 상품", "인기", "문의", "혜택", "상품", "후기", "이벤트", "작업"];
+
 export const recipeCopy: Record<string, RecipeCopy> = {
   shop: {
-    header: [menu("가게 소개", "상품", "후기", "오시는 길"), menu("이야기", "메뉴", "손님 후기", "찾아오는 길")],
     hero: [
       hero("어서 오세요", "매일 정성껏 준비하는 우리 가게", "무엇을 파는 곳인지, 어떤 마음으로 하는지 한두 문장으로 알려 주세요.", "오시는 길"),
       hero("동네 단골 가게", "가까이 있어 더 좋은 곳", "오늘도 문 열었어요. 편하게 들러 구경해 보세요.", "영업 시간 보기"),
@@ -54,7 +68,6 @@ export const recipeCopy: Record<string, RecipeCopy> = {
   },
 
   promo: {
-    header: [menu("혜택", "상품", "후기", "문의"), menu("이벤트", "참여 방법", "자주 묻는 질문", "문의")],
     hero: [
       hero("기간 한정", "이번 시즌 특별 혜택", "언제까지, 누구에게, 어떤 혜택인지 한 문장으로 알려 주세요.", "혜택 받기"),
       hero("지금만 이 가격", "놓치면 아쉬운 할인", "행사 기간과 조건을 짧게 적어 주세요.", "지금 신청하기"),
@@ -73,7 +86,6 @@ export const recipeCopy: Record<string, RecipeCopy> = {
   },
 
   service: {
-    header: [menu("기능", "요금", "고객 사례", "문의"), menu("소개", "사용 방법", "요금", "도움말")],
     hero: [
       hero("새로운 방법", "번거로운 일을 한 번에 끝내요", "이 서비스가 무엇을 해결하는지 한두 문장으로 알려 주세요.", "무료로 시작하기"),
       hero("3분이면 충분해요", "설치 없이 바로 써 보세요", "누구를 위한 서비스인지, 무엇이 좋아지는지 적어 주세요.", "지금 써 보기"),
@@ -107,10 +119,10 @@ export const recipeCopy: Record<string, RecipeCopy> = {
     ],
     cards: [cards("사업 영역", "이런 일을 합니다", "", ["주력 사업", "가장 중심이 되는 일이에요.", "사업"], ["신규 사업", "새로 시작한 일이에요.", "사업"], ["연구 개발", "앞으로를 준비하는 일이에요.", "연구"], ["파트너십", "함께하는 방법을 알려 주세요.", "협력"], ["고객 지원", "어떻게 도와드리는지 적어 주세요.", "지원"], ["사회 공헌", "함께 나누는 일을 소개해 주세요.", "나눔"]), cards("소식", "새로운 소식", "", ["공지사항", "알려 드릴 내용을 적어 주세요.", "공지"], ["보도자료", "언론에 소개된 내용이에요.", "보도"], ["채용", "함께할 분을 찾고 있어요.", "채용"], ["행사", "참여하는 행사를 알려 주세요.", "행사"], ["수상", "받은 상을 소개해 주세요.", "수상"], ["이야기", "회사 안의 이야기를 들려주세요.", "이야기"])],
     reviews: [reviews("고객의 이야기", "함께한 분들이 말합니다", "일정과 약속을 끝까지 지켜 주셨어요.", "문제가 생겼을 때 대응이 빨랐어요.", "몇 년째 함께 일하고 있어요.", "꼼꼼하게 챙겨 주셔서 믿음이 갔어요.")],
+    cta: [cta("문의", "궁금한 점을 편하게 물어보세요", "전화나 메일로 연락 주시면 확인하는 대로 답해 드릴게요.", "문의하기"), cta("함께할 일이 있다면", "먼저 이야기 나눠요", "담당자가 직접 연락드릴게요.", "연락하기")],
   },
 
   portfolio: {
-    header: [menu("작업", "소개", "후기", "문의"), menu("프로젝트", "하는 일", "이력", "연락")],
     hero: [
       hero("포트폴리오", "만든 것들로 이야기합니다", "어떤 작업을 하는 사람인지 한두 문장으로 소개해 주세요.", "작업 보기"),
       hero("작업 문의 환영", "생각을 눈에 보이게 만듭니다", "주로 어떤 일을 맡는지 알려 주세요.", "문의하기"),
@@ -121,12 +133,10 @@ export const recipeCopy: Record<string, RecipeCopy> = {
     split: [rows(["어떤 고민에서 시작했나요", "프로젝트의 출발점을 들려주세요."], ["어떻게 풀었나요", "과정에서 내린 결정을 보여 주세요."], ["무엇이 달라졌나요", "결과와 반응을 적어 주세요."])],
     steps: [steps("작업 과정", "이렇게 진행해요", ["이야기 듣기", "무엇이 필요한지 먼저 들어요."], ["방향 잡기", "시안으로 방향을 맞춰요."], ["만들기", "꼼꼼하게 완성해요."], ["전달", "쓰기 좋게 정리해 드려요."])],
     reviews: [reviews("함께한 분들", "같이 일한 분들의 이야기", "의도를 정확히 읽고 결과로 보여 주셨어요.", "일정을 넉넉히 맞춰 주셔서 편했어요.", "다음 작업도 꼭 같이 하고 싶어요.", "과정마다 꼼꼼하게 공유해 주셨어요.")],
-    form: [head("작업 문의", "어떤 작업을 생각하고 계신가요", "남겨 주시면 확인하고 연락드릴게요."), head("연락하기", "편하게 이야기해 주세요", "일정과 범위를 알려 주시면 더 빨라요.")],
-    cta: [cta("함께 일해요", "새 작업을 기다리고 있어요", "생각하고 있는 것을 편하게 들려주세요.", "문의하기")],
+    cta: [cta("함께 일해요", "새 작업을 기다리고 있어요", "생각하고 있는 것을 편하게 들려주세요.", "문의하기"), cta("작업 문의", "어떤 작업을 생각하고 계신가요", "일정과 범위를 알려 주시면 더 빨라요.", "연락하기")],
   },
 
   store: {
-    header: [menu("신상품", "베스트", "이벤트", "고객센터"), menu("전체 상품", "인기", "혜택", "문의")],
     hero: [
       hero("신상품 입고", "이번 주 새로 들어왔어요", "대표 상품이나 시즌 소식을 알려 주세요.", "신상품 보기"),
       hero("베스트", "가장 많이 찾는 상품", "왜 인기 있는지 한 문장으로 알려 주세요.", "베스트 보기"),

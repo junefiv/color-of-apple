@@ -1,8 +1,8 @@
 import { withFooterDefaults } from "./footer-config";
-import { headerItems, type HeaderMobileMenu } from "./header-config";
+import { headerItems, type HeaderMenuItem, type HeaderMobileMenu } from "./header-config";
 import { headerOf, presetSets } from "./layout-presets";
 import { kindNames, newLayoutNode, type LayoutKind, type LayoutNode } from "./page-layout";
-import { recipeCopy } from "./page-recipe-copy";
+import { legacyMenuLabels, menuNames, recipeCopy } from "./page-recipe-copy";
 
 // Ready-made page compositions for people who do not want to pick sections one by one: the builder
 // offers them when a page is new, and auto-complete draws one for any purpose.
@@ -61,12 +61,12 @@ export const pageRecipes: PageRecipe[] = [
     webHeader("corporate", "minimal"), slot(1, s("hero", "default", "notice", "split", "text")),
     slot(.8, s("about", "values", "greeting"), s("split", "left", "zigzag")), slot(.7, s("stats"), s("logos", "box", "line", "plain")),
     slot(.7, s("split", "left", "zigzag", "bigphoto"), s("cards", "features", "grid"), s("steps", "years", "timeline")), slot(.6, s("team"), s("reviews", "quote", "grid")),
-    slot(.4, s("cards", "board", "list"), s("faq", "split", "numbered")), slot(.8, s("location", "left", "top"), s("form", "split", "card")), slot(1, s("footer", "columns", "info"))]),
+    slot(.4, s("cards", "board", "list"), s("faq", "split", "numbered")), slot(.8, s("location", "left", "top"), s("cta", "contacts", "split", "boxed")), slot(1, s("footer", "columns", "info"))]),
   recipe("portfolio", "포트폴리오", "작업물 · 후기 · 문의", "web", 5, [
     webHeader("center", "minimal"), slot(1, s("hero", "text", "split", "default")),
     slot(1, s("gallery", "masonry", "wide", "grid"), s("cards", "stagger", "overlay")), slot(.6, s("cards", "stagger", "overlay", "grid"), s("split", "bigphoto", "zigzag"), s("compare")),
     slot(.5, s("about", "greeting"), s("stats"), s("steps", "row", "cards")), slot(.7, s("reviews", "quote", "grid"), s("logos", "plain", "line")),
-    slot(.85, s("form", "split", "card", "underline"), s("cta", "boxed", "split", "band")), slot(1, s("footer", "minimal", "poster"))]),
+    slot(.85, s("cta", "contacts", "boxed", "split", "band")), slot(1, s("footer", "minimal", "poster"))]),
   recipe("store", "쇼핑몰 홈", "상품 · 이벤트 · 구독", "web", 6, [
     webHeader("commerce", "minimal"), slot(1, s("hero", "band", "brand", "default", "split")),
     slot(1, s("productlist", "shop", "minimal", "cart"), s("cards", "slider", "grid")), slot(.7, s("promo", "strip", "card", "split"), s("coupons")),
@@ -95,7 +95,7 @@ const autoRecipes: Record<RecipePlatform, PageRecipe> = {
     slot(1, s("header", "minimal", "center", "corporate", "commerce", "default")), slot(1, s("hero", "default", "split", "text", "brand", "band", "notice")),
     slot(.55, s("logos"), s("stats"), s("marquee", "logos", "keywords", "band")), slot(1, s("cards", "features", "grid", "overlay", "list", "stagger"), s("split"), s("steps"), s("tabs")),
     slot(.6, s("gallery"), s("video", "contained", "split"), s("cards", "slider", "overlay", "stagger"), s("split")), slot(.35, s("split"), s("steps"), s("tabs"), s("cards", "features", "grid")),
-    slot(.75, s("reviews"), s("team"), s("faq")), slot(.4, s("pricing"), s("promo"), s("table", "compare", "cards")), slot(.45, s("form"), s("location"), s("newsletter")),
+    slot(.75, s("reviews"), s("team"), s("faq")), slot(.4, s("pricing"), s("promo"), s("table", "compare", "cards")), slot(.45, s("location"), s("newsletter")),
     slot(.7, s("cta", "band", "boxed", "split", "banner", "image")), slot(1, s("footer", "info", "columns", "brand", "minimal", "newsletter", "cta"))], "general"),
   app: recipe(AUTO_RECIPE_KEY, "자동 완성", "누를 때마다 다른 구성", "app", 4, [
     slot(1, s("header", "default"), s("appbar", "large", "center", "brand")), slot(.7, s("search", "pill", "box")), slot(.75, s("banners", "peek", "strip", "square")), slot(.65, s("iconmenu", "grid", "circle", "scroll")),
@@ -163,15 +163,33 @@ function withCopy(config: Fields, copy: Fields): Fields {
   return next;
 }
 const baseKinds = new Set<LayoutKind>(["header", "hero", "cards", "cta", "footer", "floating"]);
-// Menu labels a recipe may replace: the stock menu and every recipe's own. A menu the person renamed is left alone.
-const stockMenus = new Set([...headerItems.map(item => item.label), ...Object.values(recipeCopy).flatMap(set => (set.header ?? []).flatMap(copy => ((copy.items as Fields[] | undefined) ?? []).map(item => item.label as string)))]);
-function applyCopy(node: LayoutNode, copy: Fields, menu: HeaderMobileMenu): LayoutNode {
-  if (node.kind === "header") {
-    const header = headerOf(node, menu);
-    return header.items.every(item => stockMenus.has(item.label)) ? { ...node, header: withCopy(header, copy) as typeof header } : node;
-  }
+function applyCopy(node: LayoutNode, copy: Fields): LayoutNode {
   if (baseKinds.has(node.kind)) return { ...node, [node.kind]: withCopy(node[node.kind as "hero"] as unknown as Fields, copy) };
   return node.block ? { ...node, block: withCopy(node.block, copy) as LayoutNode["block"] } : node;
+}
+
+// The menu of a one-page site: one entry per section on the page that has a menu name, in page order.
+// A long page keeps its first entries and its last one, which is where contact and directions sit.
+const MENU_MAX = 5;
+export function menuFor(kinds: LayoutKind[], purpose = "general"): { label: string; kind: LayoutKind }[] {
+  const seen = new Set<string>();
+  const entries = kinds.flatMap(kind => {
+    const label = menuNames[purpose]?.[kind] ?? menuNames.general[kind];
+    if (!label || seen.has(label)) return [];
+    seen.add(label);
+    return [{ label, kind }];
+  });
+  return entries.length > MENU_MAX ? [...entries.slice(0, MENU_MAX - 1), entries[entries.length - 1]] : entries;
+}
+// Menu labels a fill may replace: the stock menu and every name a fill can write. A menu the person renamed is left alone.
+const stockMenus = new Set([...headerItems.map(item => item.label), ...legacyMenuLabels, ...Object.values(menuNames).flatMap(names => Object.values(names))]);
+// Gives a web page's header the one-page defaults: a flat menu of its own sections, and a bar that stays on
+// top while scrolling unless the person already chose otherwise.
+function onePageHeader(node: LayoutNode, raw: LayoutNode | undefined, kinds: LayoutKind[], purpose: string | undefined, menu: HeaderMobileMenu): LayoutNode {
+  const header = headerOf(node, menu);
+  const entries = menuFor(kinds, purpose);
+  const items: HeaderMenuItem[] = entries.length >= 1 && header.items.every(item => stockMenus.has(item.label)) ? entries.map(entry => ({ label: entry.label, children: [] })) : header.items;
+  return { ...node, header: { ...header, items, scroll: raw?.header?.scroll ?? "sticky", mobileScroll: raw?.header?.mobileScroll ?? "sticky" } };
 }
 
 // The page a recipe makes. By name (`vary` off) it is the recipe's typical page in its first styles
@@ -180,7 +198,9 @@ function applyCopy(node: LayoutNode, copy: Fields, menu: HeaderMobileMenu): Layo
 export function buildRecipe(recipe: PageRecipe, options: { menu: HeaderMobileMenu; header?: LayoutNode; vary?: boolean; rand?: () => number }): LayoutNode[] {
   const { menu, header, vary = false, rand = Math.random } = options;
   const texts = recipe.copy ? recipeCopy[recipe.copy] : undefined;
-  return (vary ? drawSteps(recipe, rand) : recipe.steps).map(step => {
+  const steps = vary ? drawSteps(recipe, rand) : recipe.steps;
+  const kinds = steps.map(step => step.kind);
+  return steps.map(step => {
     const set = presetSets[step.kind];
     const known = new Set(set?.presets.map(p => p.key));
     const pool = (step.pick ?? ["default", ...known]).filter(key => key === "default" || known.has(key));
@@ -188,7 +208,8 @@ export function buildRecipe(recipe: PageRecipe, options: { menu: HeaderMobileMen
     const node = step.kind === "header" && header ? header : newLayoutNode(step.kind);
     const styled = key && key !== "default" && set ? set.apply(node, key, menu) : node;
     const copies = texts?.[step.kind];
-    return copies?.length ? applyCopy(styled, vary ? draw(copies, rand) : copies[0], menu) : styled;
+    const written = copies?.length ? applyCopy(styled, vary ? draw(copies, rand) : copies[0]) : styled;
+    return step.kind === "header" && recipe.platform === "web" ? onePageHeader(written, header, kinds, recipe.copy, menu) : written;
   });
 }
 

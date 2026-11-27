@@ -20,7 +20,7 @@ export function StartSheet({ platform, replacing, brand, onSurprise, onRecipe, o
     <div className="lb-start-card">
       <div className="lb-start-head">
         <h2>{platform === "app" ? "앱 화면, 어떻게 시작할까요?" : "페이지, 어떻게 시작할까요?"}</h2>
-        <p>{replacing ? "지금 구역들을 새 구성으로 바꿔요. 마음에 안 들면 실행 취소로 되돌릴 수 있어요." : "고른 색이 그대로 입혀져요. 채운 뒤에 얼마든지 고칠 수 있어요."}</p>
+        <p>{replacing ? "지금 구역들을 새 구성으로 바꿔요. 마음에 안 들면 실행 취소로 되돌릴 수 있어요." : platform === "web" ? "한 페이지짜리 소개 페이지를 만들어요. 고른 색이 그대로 입혀지고, 채운 뒤에 얼마든지 고칠 수 있어요." : "고른 색이 그대로 입혀져요. 채운 뒤에 얼마든지 고칠 수 있어요."}</p>
         <button type="button" aria-label="닫기" onClick={onClose}><X size={15} /></button>
       </div>
       <label className="lb-start-name"><span>가게 · 브랜드 · 서비스 이름 <small>(선택)</small></span>
@@ -28,7 +28,7 @@ export function StartSheet({ platform, replacing, brand, onSurprise, onRecipe, o
         <small>적어 두면 상단 메뉴와 하단 정보에 넣어 드려요.</small></label>
       <button type="button" className="lb-start-surprise" onClick={() => onSurprise(name)}>
         <Dices size={22} aria-hidden />
-        <span><b>자동 완성</b><small>자연스러운 구조로 PC와 모바일을 한 번에 채워요. ‘다른 안 보기’를 누를 때마다 구조와 스타일이 달라져요.</small></span>
+        <span><b>자동 완성</b><small>구역 구성과 스타일을 자연스럽게 채우고, 메뉴도 들어간 구역에 맞춰 만들어요. ‘다른 안 보기’를 누를 때마다 달라져요.</small></span>
       </button>
       <h3>용도에 맞는 구성 고르기</h3>
       <div className="lb-start-recipes">{recipesFor(platform).map(recipe => <button key={recipe.key} type="button" onClick={() => onRecipe(recipe.key, name)}>

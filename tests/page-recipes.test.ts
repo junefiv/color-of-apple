@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { isOverlayBlock } from "../src/lib/blocks";
 import { presetSets } from "../src/lib/layout-presets";
 import { isComponentKind, kindNames, newLayoutNode, validLayoutDocument, type LayoutDocument } from "../src/lib/page-layout";
-import { recipeCopy } from "../src/lib/page-recipe-copy";
-import { applyBrand, autoRecipe, buildRecipe, drawSteps, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
+import { defaultHeader, headerItems, withHeaderDefaults } from "../src/lib/header-config";
+import { menuNames, recipeCopy } from "../src/lib/page-recipe-copy";
+import { applyBrand, autoRecipe, buildRecipe, drawSteps, menuFor, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
 
 const doc = (nodes: LayoutDocument["nodes"]): LayoutDocument => ({ version: 1, menu: "overlay", nodes });
 // A repeatable stand-in for Math.random.
@@ -91,11 +92,53 @@ describe("page recipes", () => {
     const shop = pageRecipes.find(r => r.key === "shop")!;
     const first = buildRecipe(shop, { menu: "overlay" });
     expect(first.find(n => n.kind === "hero")?.hero?.title).toBe("매일 정성껏 준비하는 우리 가게");
-    expect(first.find(n => n.kind === "header")?.header?.items.map(item => item.label)).toEqual(["가게 소개", "상품", "후기", "오시는 길"]);
+    expect(first.find(n => n.kind === "header")?.header?.items.map(item => item.label)).toEqual(["가게 소개", "둘러보기", "후기", "오시는 길"]);
     const rows = first.find(n => n.kind === "split")?.block?.rows as { title: string }[];
     expect(rows.map(row => row.title)).not.toContain("기술로 만드는 차이");
     const titles = new Set(Array.from({ length: 40 }, (_, i) => buildRecipe(shop, { menu: "overlay", vary: true, rand: seeded(i + 1) }).find(n => n.kind === "hero")?.hero?.title));
     expect(titles.size).toBeGreaterThan(2);
+  });
+
+  it("builds the menu of a web page from the sections that are really on it, on every take", () => {
+    const named = (purpose: string, kind: string) => menuNames[purpose]?.[kind as "hero"] ?? menuNames.general[kind as "hero"];
+    for (const recipe of [...recipesFor("web"), autoRecipe("web", seeded(3))]) for (let seed = 0; seed <= 60; seed++) {
+      const source = recipe.key === "auto" ? autoRecipe("web", seeded(seed + 1)) : recipe;
+      const page = buildRecipe(source, { menu: "overlay", vary: seed > 0, rand: seeded(seed) });
+      const header = page.find(n => n.kind === "header")!.header!;
+      const onPage = new Set(page.map(n => named(source.copy ?? "general", n.kind)).filter(Boolean));
+      expect(header.items.length, `${recipe.key} #${seed}`).toBeGreaterThanOrEqual(1);
+      expect(header.items.length).toBeLessThanOrEqual(5);
+      for (const item of header.items) {
+        expect(onPage.has(item.label), `${recipe.key} #${seed}: ${item.label} has no section among ${page.map(n => n.kind).join()}`).toBe(true);
+        expect(item.children).toEqual([]);
+      }
+      expect(new Set(header.items.map(item => item.label)).size).toBe(header.items.length);
+    }
+    // Page order, no duplicates, and a long page keeps its closing entry.
+    expect(menuFor(["header", "hero", "split", "gallery", "cards", "steps", "reviews", "faq", "location", "footer"], "shop").map(entry => entry.label)).toEqual(["가게 소개", "둘러보기", "상품", "주문 방법", "오시는 길"]);
+    expect(menuFor(["cards", "productlist"], "promo").map(entry => entry.label)).toEqual(["상품"]);
+  });
+
+  it("keeps a new header on top while scrolling, leaves saved ones as they were, and fills as a one-page site", () => {
+    expect(defaultHeader()).toMatchObject({ scroll: "sticky", mobileScroll: "sticky" });
+    expect(newLayoutNode("header").header).toMatchObject({ scroll: "sticky", mobileScroll: "sticky" });
+    // A header saved before the setting existed keeps scrolling with the page, and stays valid.
+    const saved = defaultHeader();
+    delete saved.scroll; delete saved.mobileScroll;
+    expect(withHeaderDefaults(saved)).toMatchObject({ scroll: "flow", mobileScroll: "flow" });
+    const old = { ...newLayoutNode("header"), header: saved };
+    expect(validLayoutDocument(doc([old]))).toBe(true);
+    // Filling a page turns that header into a one-page header, but respects a choice already made.
+    const shop = pageRecipes.find(r => r.key === "shop")!;
+    expect(buildRecipe(shop, { menu: "overlay", header: old })[0].header).toMatchObject({ scroll: "sticky", mobileScroll: "sticky" });
+    const chosen = { ...old, header: { ...saved, scroll: "flow" as const, mobileScroll: "sticky" as const } };
+    expect(buildRecipe(shop, { menu: "overlay", header: chosen, vary: true, rand: seeded(5) })[0].header).toMatchObject({ scroll: "flow", mobileScroll: "sticky" });
+    expect(headerItems.length).toBeGreaterThan(0);
+  });
+
+  it("never draws a contact form, which a published page could not send", () => {
+    for (const recipe of recipesFor("web")) for (let seed = 1; seed <= 60; seed++) expect(drawSteps(recipe, seeded(seed)).some(step => step.kind === "form"), recipe.key).toBe(false);
+    for (let seed = 1; seed <= 120; seed++) expect(autoRecipe("web", seeded(seed)).steps.some(step => step.kind === "form")).toBe(false);
   });
 
   it("leaves a menu the person renamed alone", () => {

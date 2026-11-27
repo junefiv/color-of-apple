@@ -601,6 +601,8 @@ function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, 
   // On PC a header placed left or right leaves the flow and becomes a column beside the page.
   const footerMenu = (() => { const header = doc.nodes.find(n => n.kind === "header"); return header ? headerOf(header, doc.menu).items : headerItems; })();
   const sideNode = narrow ? undefined : doc.nodes.find(n => n.kind === "header" && !resolveLayout(n, false).hidden && headerOf(n, doc.menu).placement !== "top");
+  // A top header at page level stays on screen while the page scrolls when its setting for this screen says so.
+  const stuck = (n: LayoutNode, parent: string | null) => { if (n.kind !== "header" || parent) return false; const h = headerOf(n, doc.menu); return h.placement === "top" && (narrow ? h.mobileScroll : h.scroll) === "sticky"; };
   function render(nodes: LayoutNode[], parent: string | null): React.ReactNode {
     return nodes.map(n => {
       const s = resolveLayout(n, narrow);
@@ -617,7 +619,7 @@ function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, 
       const layout: CSSProperties = { ...layoutFlow(s, height), gap: s.gap, alignItems: s.align === "start" ? "flex-start" : s.align === "end" ? "flex-end" : s.align, justifyContent: s.justify === "start" ? "flex-start" : s.justify === "end" ? "flex-end" : s.justify, padding: selfPadded ? 0 : contain && !ownGutter ? `${s.padding[0]}px calc(${s.padding[1]}px + ${gutter}) ${s.padding[2]}px calc(${s.padding[3]}px + ${gutter})` : s.padding.map(v => `${v}px`).join(" "), margin: s.margin.map(v => `${v}px`).join(" "), width: s.sizing === "fixed" ? s.width : inSwipe ? "80%" : undefined, flexGrow: parent && s.sizing === "fill" && !inSwipe ? 1 : 0, flexShrink: inSwipe ? 0 : undefined, scrollSnapAlign: inSwipe ? "start" : undefined, flexBasis: s.sizing === "fill" && parentStyle?.direction === "row" && !inSwipe ? 0 : undefined, ...(contain && ownGutter ? { "--lb-gutter": gutter } : {}),
         ...(selfPadded ? { "--np-t": `${s.padding[0]}px`, "--np-r": `calc(${s.padding[1]}px${g})`, "--np-b": `${s.padding[2]}px`, "--np-l": `calc(${s.padding[3]}px${g})` } : {}), ...(n.kind === "floating" ? floatPos(withFloatingDefaults(n.floating), narrow) : {}), ...(isOverlayBlock(n.kind) ? { position: "absolute", inset: 0 } : {}) } as CSSProperties;
       const marked = hint?.target === n.id ? hint.edge : undefined;
-      return <div key={n.id} data-id={n.id} data-parent={parent ?? undefined} data-drop={marked === "inside" ? "inside" : undefined} data-removing={removing === n.id || undefined} data-image-over={imageOver?.node === n.id ? imageOver.slot : undefined} className={`lb-layout-node lb-kind-${n.kind} ${selected === n.id && active ? "is-selected" : ""}`} style={layout}
+      return <div key={n.id} data-id={n.id} data-parent={parent ?? undefined} data-drop={marked === "inside" ? "inside" : undefined} data-removing={removing === n.id || undefined} data-image-over={imageOver?.node === n.id ? imageOver.slot : undefined} className={`lb-layout-node lb-kind-${n.kind} ${selected === n.id && active ? "is-selected" : ""}${stuck(n, parent) ? " lb-sticky" : ""}`} style={layout}
         onClickCapture={e => {
           // Capture runs before the frames' own buttons swallow the click, so a part can still be picked.
           if ((e.target as HTMLElement).closest(".lb-layout-node") !== e.currentTarget) return;
