@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isOverlayBlock } from "../src/lib/blocks";
 import { presetSets } from "../src/lib/layout-presets";
 import { isComponentKind, kindNames, newLayoutNode, validLayoutDocument, type LayoutDocument } from "../src/lib/page-layout";
-import { buildRecipe, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
+import { applyBrand, buildRecipe, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
 
 const doc = (nodes: LayoutDocument["nodes"]): LayoutDocument => ({ version: 1, menu: "overlay", nodes });
 // A repeatable stand-in for Math.random.
@@ -56,6 +56,16 @@ describe("page recipes", () => {
     const built = buildRecipe(pageRecipes.find(r => r.key === "shop")!, { menu: "overlay", header });
     expect(built[0].id).toBe(header.id);
     expect(built[0].header?.logoText).toBe("순자네 꽃집");
+  });
+
+  it("puts a given name on the header and footer and leaves the page alone without one", () => {
+    const built = buildRecipe(pageRecipes.find(r => r.key === "shop")!, { menu: "overlay" });
+    expect(applyBrand(built, "   ", "overlay")).toBe(built);
+    const named = applyBrand(built, "  순자네 꽃집 ", "overlay");
+    expect(named.find(n => n.kind === "header")?.header?.logoText).toBe("순자네 꽃집");
+    expect(named.find(n => n.kind === "footer")?.footer?.logoText).toBe("순자네 꽃집");
+    expect(named.find(n => n.kind === "footer")?.footer?.copyright).toContain("순자네 꽃집");
+    expect(validLayoutDocument(doc(applyBrand(built, "가".repeat(60), "overlay")))).toBe(true);
   });
 
   it("draws a recipe for the platform and avoids the one just shown", () => {

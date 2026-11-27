@@ -1,5 +1,6 @@
 import type { HeaderMobileMenu } from "./header-config";
-import { presetSets } from "./layout-presets";
+import { withFooterDefaults } from "./footer-config";
+import { headerOf, presetSets } from "./layout-presets";
 import { kindNames, newLayoutNode, type LayoutKind, type LayoutNode } from "./page-layout";
 
 // Ready-made page compositions for people who do not want to pick sections one by one: the builder
@@ -71,6 +72,19 @@ export function buildRecipe(recipe: PageRecipe, options: { menu: HeaderMobileMen
     const key = vary ? draw(pool, rand) : pool[0];
     const node = step.kind === "header" && header ? header : newLayoutNode(step.kind);
     return key && key !== "default" && set ? set.apply(node, key, menu) : node;
+  });
+}
+
+// Puts the name of the shop, brand or service where a new page shows a stand-in: the header logo and
+// the footer brand line. An empty name leaves the page as it is.
+export function applyBrand(nodes: LayoutNode[], name: string, menu: HeaderMobileMenu): LayoutNode[] {
+  const brand = name.trim().slice(0, 40);
+  if (!brand) return nodes;
+  return nodes.map(node => {
+    if (node.kind === "header") return { ...node, header: { ...headerOf(node, menu), logoText: brand } };
+    if (node.kind !== "footer") return node;
+    const footer = withFooterDefaults(node.footer);
+    return { ...node, footer: { ...footer, logoText: brand, copyright: footer.copyright.replace(/Brand/g, brand).slice(0, 80) } };
   });
 }
 
