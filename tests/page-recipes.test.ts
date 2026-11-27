@@ -141,6 +141,20 @@ describe("page recipes", () => {
     for (let seed = 1; seed <= 120; seed++) expect(autoRecipe("web", seeded(seed)).steps.some(step => step.kind === "form")).toBe(false);
   });
 
+  it("introduces products and points to where they are sold, since a one-page site cannot take orders", () => {
+    const store = pageRecipes.find(r => r.key === "store")!;
+    expect(store.name).toBe("상품 소개");
+    for (let seed = 1; seed <= 80; seed++) {
+      const kinds = drawSteps(store, seeded(seed)).map(step => step.kind);
+      expect(kinds).toContain("cards");
+      expect(kinds.at(-2)).toBe("cta");
+      for (const selling of ["productlist", "cart", "coupons", "buybar", "newsletter"]) expect(kinds).not.toContain(selling);
+    }
+    const page = buildRecipe(store, { menu: "overlay" });
+    expect(page.find(n => n.kind === "cta")?.cta?.primary).toBe("구매하러 가기");
+    expect(page[0].header?.items.at(-1)?.label).toBe("구매처");
+  });
+
   it("leaves a menu the person renamed alone", () => {
     const header = newLayoutNode("header");
     header.header = { ...header.header!, items: header.header!.items.map((item, i) => (i ? item : { ...item, label: "꽃다발" })) };

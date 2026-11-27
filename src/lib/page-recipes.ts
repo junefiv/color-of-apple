@@ -67,11 +67,12 @@ export const pageRecipes: PageRecipe[] = [
     slot(1, s("gallery", "masonry", "wide", "grid"), s("cards", "stagger", "overlay")), slot(.6, s("cards", "stagger", "overlay", "grid"), s("split", "bigphoto", "zigzag"), s("compare")),
     slot(.5, s("about", "greeting"), s("stats"), s("steps", "row", "cards")), slot(.7, s("reviews", "quote", "grid"), s("logos", "plain", "line")),
     slot(.85, s("cta", "contacts", "boxed", "split", "band")), slot(1, s("footer", "minimal", "poster"))]),
-  recipe("store", "쇼핑몰 홈", "상품 · 이벤트 · 구독", "web", 6, [
-    webHeader("commerce", "minimal"), slot(1, s("hero", "band", "brand", "default", "split")),
-    slot(1, s("productlist", "shop", "minimal", "cart"), s("cards", "slider", "grid")), slot(.7, s("promo", "strip", "card", "split"), s("coupons")),
-    slot(.5, s("gallery", "grid", "wide"), s("feed"), s("cards", "overlay", "slider")), slot(.7, s("reviews", "grid", "slider")),
-    slot(.4, s("coupons"), s("faq", "split", "cards")), slot(.7, s("newsletter", "inline", "center", "card"), s("cta", "band", "boxed")), slot(1, s("footer", "columns", "info"))]),
+  // A one-page site cannot take orders, so this one shows the products and points to where they are sold.
+  recipe("store", "상품 소개", "상품 · 특징 · 후기 · 구매처", "web", 6, [
+    webHeader("commerce", "minimal"), slot(1, s("hero", "split", "band", "brand", "default")),
+    slot(1, s("cards", "grid", "overlay", "slider", "list")), slot(.7, s("split", "zigzag", "left", "bigphoto"), s("gallery", "grid", "wide", "masonry")),
+    slot(.5, s("promo", "strip", "card", "split"), s("steps", "row", "cards")), slot(.7, s("reviews", "grid", "slider", "quote")),
+    slot(.4, s("faq", "split", "cards")), slot(1, s("cta", "band", "boxed", "split", "image")), slot(1, s("footer", "columns", "info", "minimal"))]),
 
   recipe("app-home", "홈 화면", "검색 · 배너 · 바로가기 · 추천", "app", 4, [
     slot(1, s("header", "default"), s("appbar", "large", "center", "brand")), slot(.85, s("search", "pill", "box")), slot(.85, s("banners", "peek", "strip", "square")),
