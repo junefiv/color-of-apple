@@ -1,0 +1,35 @@
+"use client";
+
+import { useEffect } from "react";
+import { Dices, SquarePlus, X } from "lucide-react";
+import { recipeSections, recipesFor, type RecipePlatform } from "@/lib/page-recipes";
+
+// Shown over the stage when a page is new (and from the toolbar afterwards): three ways to start,
+// so nobody has to face an empty page and the whole component list first.
+export function StartSheet({ platform, replacing, onSurprise, onRecipe, onClose }: {
+  platform: RecipePlatform; replacing: boolean; onSurprise: () => void; onRecipe: (key: string) => void; onClose: () => void;
+}) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return <div className="lb-start-sheet" role="dialog" aria-label="시작 방법 고르기" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="lb-start-card">
+      <div className="lb-start-head">
+        <h2>{platform === "app" ? "앱 화면, 어떻게 시작할까요?" : "페이지, 어떻게 시작할까요?"}</h2>
+        <p>{replacing ? "지금 구역들을 새 구성으로 바꿔요. 마음에 안 들면 실행 취소로 되돌릴 수 있어요." : "고른 색이 그대로 입혀져요. 채운 뒤에 얼마든지 고칠 수 있어요."}</p>
+        <button type="button" aria-label="닫기" onClick={onClose}><X size={15} /></button>
+      </div>
+      <button type="button" className="lb-start-surprise" onClick={onSurprise}>
+        <Dices size={22} aria-hidden />
+        <span><b>알아서 채우기</b><small>한 번에 여러 구역을 채워요. ‘다른 안 보기’로 계속 바꿔 볼 수 있어요.</small></span>
+      </button>
+      <h3>용도에 맞는 구성 고르기</h3>
+      <div className="lb-start-recipes">{recipesFor(platform).map(recipe => <button key={recipe.key} type="button" onClick={() => onRecipe(recipe.key)}>
+        <b>{recipe.name}</b><small>{recipe.note}</small><span>{recipeSections(recipe).join(" · ")}</span>
+      </button>)}</div>
+      <button type="button" className="lb-start-blank" onClick={onClose}><SquarePlus size={15} aria-hidden />{replacing ? "그대로 두고 닫기" : "빈 페이지에서 구역을 하나씩 쌓기"}</button>
+    </div>
+  </div>;
+}

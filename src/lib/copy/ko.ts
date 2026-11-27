@@ -125,8 +125,8 @@ export const ko = {
     overview: "Page",
     components: "UI Kit",
     modes: "보기 방식",
-    modePreview: "프리뷰",
-    modeBuild: "직접 빌드",
+    modePreview: "샘플 보기",
+    modeBuild: "내 페이지 만들기",
     states: "States",
     colors: "Colors",
     screens: {

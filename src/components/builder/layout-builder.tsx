@@ -5,7 +5,7 @@ import Link from "next/link";
 import { captureExport } from "@/lib/html-export";
 import { appendToZip, dataUrlBytes } from "@/lib/zip-append";
 import { useAuth } from "@/components/auth/auth-provider";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, Bot, Code2, Columns2, Columns3, Grid2x2, Rows2, Download, FileCode2, FileJson, Frame, Lock, GripVertical, Image as ImageIcon, LayoutGrid, Layers, Megaphone, MousePointerClick, PanelBottom, Menu, Monitor, Plus, Redo2, RotateCcw, Smartphone, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, Bot, Code2, Columns2, Columns3, Dices, Grid2x2, LayoutTemplate, Rows2, Download, FileCode2, FileJson, Frame, Lock, GripVertical, Image as ImageIcon, LayoutGrid, Layers, Megaphone, MousePointerClick, PanelBottom, Menu, Monitor, Plus, Redo2, RotateCcw, Smartphone, Trash2, Undo2 } from "lucide-react";
 import { HeaderFrame } from "./header-frame";
 import { HeaderSettings } from "./header-settings";
 import { HeroFrame } from "./hero-frame";
@@ -19,24 +19,27 @@ import { FloatingFrame, floatPos } from "./floating-frame";
 import { FloatingSettings } from "./floating-settings";
 import { FooterFrame } from "./footer-frame";
 import { FooterSettings } from "./footer-settings";
-import { applyCardsPreset, cardsPresets, withCardsDefaults } from "@/lib/cards-config";
-import { applyCtaPreset, ctaPresets, withCtaDefaults } from "@/lib/cta-config";
-import { applyFloatingPreset, floatingPresets, withFloatingDefaults } from "@/lib/floating-config";
-import { applyFooterPreset, footerPresets, withFooterDefaults } from "@/lib/footer-config";
+import { withCardsDefaults } from "@/lib/cards-config";
+import { withCtaDefaults } from "@/lib/cta-config";
+import { withFloatingDefaults } from "@/lib/floating-config";
+import { withFooterDefaults } from "@/lib/footer-config";
 import type { EditFocus } from "./settings-focus";
-import { PresetPopover, type Anchor, type PresetChoice } from "./preset-popover";
+import { PresetPopover, type Anchor } from "./preset-popover";
+import { StartSheet } from "./start-sheet";
 import { PresetThumb } from "./preset-thumb";
 import { BlockFrame } from "./block-frames";
 import { BlockSettings } from "./block-settings";
 import { blockIcons } from "./block-registry";
 import { ComponentLibrary, type LibraryItem } from "./component-library";
 import { blockSpecs, isOverlayBlock, specOf } from "@/lib/blocks";
-import { applyBlockPreset, setImage, withBlockDefaults } from "@/lib/block-schema";
-import { applyHeaderPreset, defaultHeader, headerItems, headerPresets, withHeaderDefaults, type HeaderConfig, type HeaderMobileMenu } from "@/lib/header-config";
-import { applyHeroPreset, heroPresets, withHeroDefaults } from "@/lib/hero-config";
+import { setImage, withBlockDefaults } from "@/lib/block-schema";
+import { headerItems, type HeaderMobileMenu } from "@/lib/header-config";
+import { withHeroDefaults } from "@/lib/hero-config";
+import { headerOf, presetSets } from "@/lib/layout-presets";
+import { buildRecipe, pickRecipe, plainNames, recipeByKey, suggestNext } from "@/lib/page-recipes";
 import { readImageFile } from "@/lib/image-data";
 import { surfaceColors } from "@/lib/section-surface";
-import { applyLayoutPreset, findLayoutNode, insertLayoutNode, isComponentKind, isContainerKind, isLayoutPreset, isPageOnly, layoutFlow, layoutPresets, newCell, parentOf, type LayoutPresetKey, migrateLayoutDocument, paddedComponent, pageOf, type LayoutKind, type PageFrame, moveLayoutNode, newLayoutNode, removeLayoutNode, resolveLayout, updateLayoutNode, validLayoutDocument, type Insets, type LayoutDocument, type LayoutNode, type LayoutStyle } from "@/lib/page-layout";
+import { applyLayoutPreset, findLayoutNode, insertLayoutNode, isComponentKind, isContainerKind, isLayoutPreset, isPageOnly, layoutFlow, layoutPresets, newCell, parentOf, type LayoutPresetKey, kindNames, migrateLayoutDocument, paddedComponent, pageOf, type LayoutKind, type PageFrame, moveLayoutNode, newLayoutNode, removeLayoutNode, resolveLayout, updateLayoutNode, validLayoutDocument, type Insets, type LayoutDocument, type LayoutNode, type LayoutStyle } from "@/lib/page-layout";
 
 const emptyDocument: LayoutDocument = { version: 1, nodes: [], menu: "overlay" };
 // A new page starts with a header and nothing else.
@@ -59,8 +62,6 @@ function withImage(n: LayoutNode, slot: string, src: string, menu: HeaderMobileM
 }
 // Settings part each image slot focuses after a drop.
 const imagePart = (slot: string) => slot.startsWith("img:") ? slot.slice(4).replace(/:image$/, "").replace(/^(\w+:\d+):\w+$/, "$1") : slot === "hero" ? "media" : slot === "cta" ? "image" : slot === "footer" ? "brand" : slot === "aside" ? "aside-logo" : slot;
-// Older saved headers lack later options; every read goes through the defaults.
-const headerOf = (node: LayoutNode, menu: HeaderMobileMenu): HeaderConfig => withHeaderDefaults(node.header ?? defaultHeader(menu), menu);
 const isFileDrag = (e: DragEvent | globalThis.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 // The image slot under the pointer: a hero visual or a header logo marked with data-image-drop.
 function imageSlotAt(e: DragEvent): ImageSlot | null {
@@ -70,14 +71,15 @@ function imageSlotAt(e: DragEvent): ImageSlot | null {
   return el && owner?.dataset.id ? { node: owner.dataset.id, slot: el.dataset.imageDrop! } : null;
 }
 // Page-level components offered in the layer panel, in survey frequency order after header and hero.
-const componentButtons: [LayoutKind, string, typeof Frame][] = [["header", "헤더", Menu], ["hero", "히어로", ImageIcon], ["cards", "카드", LayoutGrid], ["cta", "CTA", Megaphone], ["footer", "푸터", PanelBottom], ["floating", "플로팅", MousePointerClick]];
+// Plain words lead and the trade name follows, so the list reads without knowing the jargon.
+const componentButtons: [LayoutKind, string, typeof Frame][] = [["header", "상단 메뉴 · 헤더", Menu], ["hero", "첫 화면 · 히어로", ImageIcon], ["cards", "카드", LayoutGrid], ["cta", "가입 · 문의 유도 · CTA", Megaphone], ["footer", "하단 정보 · 푸터", PanelBottom], ["floating", "떠 있는 버튼 · 플로팅", MousePointerClick]];
 const kindIcons = { ...blockIcons, section: Layers, frame: Frame, header: Menu, hero: ImageIcon, cards: LayoutGrid, cta: Megaphone, footer: PanelBottom, floating: MousePointerClick } as Record<LayoutKind, typeof Frame>;
 // Everything the component library offers: the six built first, then the schema-described blocks.
 const layoutIcons: Record<LayoutPresetKey, typeof Frame> = { band: Rows2, two: Columns2, three: Columns3, grid: Grid2x2 };
 const libraryItems: LibraryItem[] = [
   // Layouts split the page into cells; every other component can go at page level or into a cell.
   ...layoutPresets.map(p => ({ kind: `layout:${p.key}`, name: p.name, note: p.note, group: "레이아웃", icon: layoutIcons[p.key] })),
-  ...componentButtons.map(([kind, name, icon]) => ({ kind, name, icon, group: "기본 구조", note: ({ header: "로고 · 메뉴 · 하위 메뉴", hero: "첫 화면 비주얼", cards: "제목 + 카드 · 슬라이더", cta: "행동을 부르는 구역", footer: "회사 정보 · 사이트맵", floating: "퀵메뉴 · 맨 위로 · 탭바" } as Record<string, string>)[kind] })),
+  ...componentButtons.map(([kind, name, icon]) => ({ kind, name, icon, group: "기본 구조", note: ({ header: "로고 · 메뉴 · 하위 메뉴", hero: "큰 사진과 한 줄 소개", cards: "카드 여러 장을 나란히 · 슬라이더", cta: "가입 · 문의 · 구매를 권하는 구역", footer: "연락처 · 회사 정보 · 사이트맵", floating: "퀵메뉴 · 맨 위로 · 탭바" } as Record<string, string>)[kind] })),
   ...blockSpecs.map(spec => ({ kind: spec.kind, name: spec.name, note: spec.note, group: spec.group, icon: blockIcons[spec.kind] })),
 ];
 // Components painting their own full-width background read the container gutter as a CSS var.
@@ -85,20 +87,6 @@ const gutterKinds = new Set<LayoutKind>(["hero", "cards", "cta", "footer"]);
 // Side panel width plus its gap to the column (page-frame.css), so floats can line up with the column.
 const asideSpan = 340 + 88;
 const pageBrand = (doc: LayoutDocument) => doc.nodes.find(n => n.kind === "header")?.header?.logoText || "Brand";
-// Styles each component offers, picked from a popover on its insert button or its preview handle.
-// Applying one reshapes structure and color but keeps the user's own copy (see each apply*Preset).
-type PresetSet = { title: string; presets: PresetChoice[]; apply: (n: LayoutNode, key: string, menu: HeaderMobileMenu) => LayoutNode };
-const byKey = <T extends PresetChoice>(list: T[], key: string) => list.find(p => p.key === key)!;
-const presetSets: Partial<Record<LayoutKind, PresetSet>> = {
-  header: { title: "헤더", presets: headerPresets, apply: (n, key, menu) => ({ ...n, header: applyHeaderPreset(headerOf(n, menu), byKey(headerPresets, key)) }) },
-  hero: { title: "히어로", presets: heroPresets, apply: (n, key) => ({ ...n, hero: applyHeroPreset(withHeroDefaults(n.hero), byKey(heroPresets, key)) }) },
-  cards: { title: "카드 섹션", presets: cardsPresets, apply: (n, key) => ({ ...n, cards: applyCardsPreset(withCardsDefaults(n.cards), byKey(cardsPresets, key)) }) },
-  cta: { title: "CTA", presets: ctaPresets, apply: (n, key) => ({ ...n, cta: applyCtaPreset(withCtaDefaults(n.cta), byKey(ctaPresets, key)) }) },
-  footer: { title: "푸터", presets: footerPresets, apply: (n, key) => ({ ...n, footer: applyFooterPreset(withFooterDefaults(n.footer), byKey(footerPresets, key)) }) },
-  floating: { title: "플로팅 버튼", presets: floatingPresets, apply: (n, key) => ({ ...n, floating: applyFloatingPreset(withFloatingDefaults(n.floating), byKey(floatingPresets, key)) }) },
-  ...Object.fromEntries(blockSpecs.map(spec => [spec.kind, { title: spec.name, presets: spec.presets,
-    apply: (n: LayoutNode, key: string) => ({ ...n, block: applyBlockPreset(spec, withBlockDefaults(spec, n.block), byKey(spec.presets, key)) }) }])),
-};
 // An open style popover: for a new layer (insert button) or for an existing one (`node`).
 type StylePicker = { kind: LayoutKind; anchor: Anchor; node?: string };
 const anchorOf = (el: Element): Anchor => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
@@ -143,6 +131,11 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   const [resizing, setResizing] = useState<Resizing | null>(null);
   const [picker, setPicker] = useState<StylePicker | null>(null);
   const [library, setLibrary] = useState<Anchor | null>(null);
+  // The start sheet opens by itself on a page that has nothing but its starter header.
+  const [startOpen, setStartOpen] = useState(false);
+  // Pages that came straight from a recipe fill: "another one" is on offer while the page is one of
+  // them, including after undo or redo brings such a page back.
+  const [fills] = useState(() => new WeakMap<LayoutDocument, { key: string; surprise: boolean }>());
   const pageFrame = pageOf(doc);
   // A mobile-first column shows the phone layout on the PC screen too, so edits there target mobile.
   const column = platform === "web" && pageFrame.mode === "column";
@@ -158,7 +151,9 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     let saved: LayoutDocument | null = null;
     try { const raw = localStorage.getItem(storageKey); const parsed: unknown = raw ? JSON.parse(raw) : null; if (validLayoutDocument(parsed)) saved = migrateLayoutDocument(parsed); } catch { /* Keep the editor usable without storage. */ }
     // An empty saved page (left from before pages started with a header) starts fresh too.
-    setDoc(saved?.nodes.length ? saved : starterDocument());
+    const loaded = saved?.nodes.length ? saved : starterDocument();
+    setDoc(loaded);
+    setStartOpen(loaded.nodes.length <= 1);
     setReady(true);
   }, [storageKey]);
   useEffect(() => {
@@ -351,8 +346,14 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   useEffect(() => { if (!removed) return; const timer = window.setTimeout(() => setRemoved(null), 4000); return () => window.clearTimeout(timer); }, [removed]);
   // Where a new layer from the library goes: into the selected cell or layout, beside the selected
   // component, or (for page-level layers) after the selected layer's page-level ancestor.
+  // Additions to the page end go above a footer that closes the page, so the footer stays last.
+  function aboveFooter(kind: LayoutKind) {
+    if (kind === "footer" || kind === "floating" || isOverlayBlock(kind)) return undefined;
+    const last = doc.nodes.filter(n => n.kind !== "floating" && !isOverlayBlock(n.kind)).at(-1);
+    return last?.kind === "footer" ? last.id : undefined;
+  }
   function insertTarget(kind: LayoutKind): { parent: string | null; before?: string } {
-    if (!node) return { parent: null };
+    if (!node) return { parent: null, before: aboveFooter(kind) };
     const parent = parentOf(doc.nodes, node.id) ?? null;
     if (isPageOnly(kind)) {
       let top = node.id;
@@ -362,6 +363,24 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     if (isContainerKind(node.kind)) return { parent: node.id };
     const siblings = parent ? findLayoutNode(doc.nodes, parent)!.children : doc.nodes;
     return { parent, before: siblings[siblings.findIndex(n => n.id === node.id) + 1]?.id };
+  }
+  // Fills the page from a recipe, or from one drawn at random when no key is given. The page keeps
+  // its own header (restyled), and the whole fill is one undo step.
+  function fill(key: string | null, vary: boolean) {
+    const from = fills.get(doc);
+    const recipe = key ? recipeByKey(key) : pickRecipe(platform, Math.random, from?.surprise ? from.key : undefined);
+    if (!recipe) return;
+    const next = { ...doc, nodes: buildRecipe(recipe, { menu: doc.menu, header: doc.nodes.find(n => n.kind === "header"), vary }) };
+    fills.set(next, { key: recipe.key, surprise: !key });
+    commit(next); setSelected(""); setStartOpen(false);
+    setNotice(`‘${recipe.name}’ 구성으로 채웠어요`);
+  }
+  // Another take: a different recipe after "fill it for me", the same recipe in other styles otherwise.
+  function another() { const from = fills.get(doc); if (from) fill(from.surprise ? null : from.key, true); }
+  // One click adds a suggested section in its default style, above a footer that closes the page.
+  function quickAdd(kind: LayoutKind) {
+    const tabbar = platform === "app" && kind === "floating";
+    add(kind, null, aboveFooter(kind), tabbar ? n => presetSets.floating!.apply(n, "tabbar", doc.menu) : undefined);
   }
   function pickStyle(key: string) {
     if (!picker) return;
@@ -446,10 +465,13 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   }, []);
 
   const renderTree = (nodes: LayoutNode[], parent: string | null, depth = 0): React.ReactNode => nodes.map(n => <div key={n.id}>
-    <button className={`lb-tree-node ${selected === n.id ? "active" : ""}`} style={{ paddingLeft: 10 + depth * 14 }} draggable onDragStart={e => beginDrag(e, { id: n.id })} onDragEnd={() => { drag.current = null; }} onDragOver={e => e.preventDefault()} onDrop={e => drop(e, parent, n.id)} onClick={() => setSelected(n.id)}><GripVertical size={11} /><span>{(() => { const Icon = kindIcons[n.kind]; return <Icon size={13} />; })()}</span>{n.name}{resolveLayout(n, device === "mobile").hidden && <small>숨김</small>}</button>
+    <button className={`lb-tree-node ${selected === n.id ? "active" : ""}`} style={{ paddingLeft: 10 + depth * 14 }} draggable onDragStart={e => beginDrag(e, { id: n.id })} onDragEnd={() => { drag.current = null; }} onDragOver={e => e.preventDefault()} onDrop={e => drop(e, parent, n.id)} onClick={() => setSelected(n.id)}><GripVertical size={11} /><span>{(() => { const Icon = kindIcons[n.kind]; return <Icon size={13} />; })()}</span>{n.name}{resolveLayout(n, device === "mobile").hidden ? <small>숨김</small> : isContainerKind(n.kind) && !n.children.length ? <small className="lb-tree-empty">비어 있음</small> : null}</button>
     {renderTree(n.children, n.id, depth + 1)}
   </div>);
 
+  // Layouts and cells with nothing in them yet: the page is not finished while any remain.
+  const emptyCells = (function collect(nodes: LayoutNode[]): LayoutNode[] { return nodes.flatMap(n => [...(isContainerKind(n.kind) && !n.children.length ? [n] : []), ...collect(n.children)]); })(doc.nodes);
+  const suggestions = suggestNext(doc.nodes, platform);
   const pickerSet = picker && presetSets[picker.kind];
   // Each choice previews the layer it would produce: the existing layer restyled, or a new one.
   const pickerChoices = (() => {
@@ -467,13 +489,13 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
       onPick={kind => { const layout = kind.slice(7); if (kind.startsWith("layout:") && isLayoutPreset(layout)) addLayout(layout); else setPicker({ kind: kind as LayoutKind, anchor: library }); setLibrary(null); }} />}
     {picker && pickerSet && <PresetPopover title={`${pickerSet.title} 스타일`} note={picker.node ? "눌러서 크게 본 뒤 ‘이 스타일로 바꾸기’를 누르세요. 내가 쓴 문구와 이미지는 그대로 남아요." : "눌러서 크게 본 뒤 ‘이 스타일로 추가’를 누르세요. 두 번 누르면 바로 추가돼요."}
       anchor={picker.anchor} choices={pickerChoices} onPick={pickStyle} onClose={() => setPicker(null)} action={picker.node ? "이 스타일로 바꾸기" : "이 스타일로 추가"} />}
-    <div className="lb-toolbar"><div className="lb-history"><button aria-label="배치 실행 취소" title="실행 취소 · Ctrl+Z" disabled={!past.length} onClick={undo}><Undo2 size={14} /></button><button aria-label="배치 다시 실행" title="다시 실행 · Ctrl+Shift+Z" disabled={!future.length} onClick={redo}><Redo2 size={14} /></button><span /></div><div className="lb-steps">{platform === "web" ? <><button aria-pressed={phase === "desktop"} onClick={() => { setPhase("desktop"); setDevice("desktop"); }}><span>1</span>PC 만들기</button><ChevronRight size={12} /><button aria-pressed={phase === "responsive"} onClick={() => { setPhase("responsive"); setDevice("mobile"); }}><span>2</span>모바일 다듬기</button></> : <span className="lb-app-label"><Smartphone size={14} />앱 화면 만들기 · 375 × 667</span>}</div><details className="lb-file-menu"><summary className="lb-export"><Download size={14} /><span>내보내기</span><ChevronDown size={12} /></summary><div role="menu">
+    <div className="lb-toolbar"><div className="lb-history"><button aria-label="배치 실행 취소" title="실행 취소 · Ctrl+Z" disabled={!past.length} onClick={undo}><Undo2 size={14} /></button><button aria-label="배치 다시 실행" title="다시 실행 · Ctrl+Shift+Z" disabled={!future.length} onClick={redo}><Redo2 size={14} /></button><span /><button className="lb-recipe-open" title="추천 구성으로 한 번에 채우기" aria-haspopup="dialog" onClick={() => setStartOpen(true)}><LayoutTemplate size={14} /><b>추천 구성</b></button>{fills.has(doc) && <button className="lb-recipe-again" title="같은 방식으로 다른 구성 보기" onClick={another}><Dices size={14} /><b>다른 안 보기</b></button>}</div><div className="lb-steps">{platform === "web" ? <><button aria-pressed={phase === "desktop"} onClick={() => { setPhase("desktop"); setDevice("desktop"); }}><span>1</span>PC 만들기</button><ChevronRight size={12} /><button aria-pressed={phase === "responsive"} onClick={() => { setPhase("responsive"); setDevice("mobile"); }}><span>2</span>모바일 다듬기</button></> : <span className="lb-app-label"><Smartphone size={14} />앱 화면 만들기 · 375 × 667</span>}</div><details className="lb-file-menu"><summary className="lb-export"><Download size={14} /><span>내보내기</span><ChevronDown size={12} /></summary><div role="menu">
       {!pro && <div className="lb-file-pro"><Lock size={13} /><span><b>내보내기는 Pro에서 열려요</b><small>무료 플랜에서는 만들고 저장까지 할 수 있어요.</small></span><Link href="/pricing">요금제 보기</Link></div>}
       {EXPORTS.map(item => <button key={item.format} role="menuitem" disabled={!pro || !!exporting || !doc.nodes.length} onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; setExporting(item.format); }}><item.icon size={14} /><span><b>{item.name}{!pro && <i className="lb-pro-tag">Pro</i>}</b><small>{item.note}</small></span></button>)}
       <button role="menuitem" disabled={!pro} onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; exportLayout(); }}><FileJson size={14} /><span><b>구조 JSON{!pro && <i className="lb-pro-tag">Pro</i>}</b><small>백업하거나 다른 브라우저로 옮길 때</small></span></button>
       <button role="menuitem" onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; importInput.current?.click(); }}><Download size={14} style={{ transform: "rotate(180deg)" }} /><span><b>구조 불러오기</b><small>내보낸 JSON으로 이어서 작업</small></span></button>
     </div></details><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={e => { void importLayout(e.target.files?.[0]); e.target.value = ""; }} /></div>
-    <div className="lb-body"><aside className="lb-controls" aria-label="레이어와 배치 속성"><div className="lb-control-heading"><Layers size={14} /><strong>레이어</strong><small>드래그로 이동</small></div><div className="lb-tree" onDragOver={e => e.preventDefault()} onDrop={e => drop(e, null)}>{platform === "web" && <button className={`lb-tree-node lb-tree-page ${selected ? "" : "active"}`} onClick={() => setSelected("")}><Monitor size={12} />페이지<small>{pageFrame.mode === "full" ? "화면 가득" : pageFrame.mode === "contained" ? `컨테이너 ${pageFrame.maxWidth}` : `컬럼 ${pageFrame.maxWidth}`}</small></button>}{doc.nodes.length ? renderTree(doc.nodes, null) : <p>아직 레이어가 없어요.<br />컴포넌트를 추가해 시작하세요.</p>}<div className="lb-root-drop">페이지 끝으로 이동</div></div>
+    <div className="lb-body"><aside className="lb-controls" aria-label="레이어와 배치 속성"><div className="lb-control-heading"><Layers size={14} /><strong>레이어</strong><small>드래그로 이동</small></div><div className="lb-tree" onDragOver={e => e.preventDefault()} onDrop={e => drop(e, null)}>{platform === "web" && <button className={`lb-tree-node lb-tree-page ${selected ? "" : "active"}`} onClick={() => setSelected("")}><Monitor size={12} />페이지<small>{pageFrame.mode === "full" ? "화면 가득" : pageFrame.mode === "contained" ? `컨테이너 ${pageFrame.maxWidth}` : `컬럼 ${pageFrame.maxWidth}`}</small></button>}{doc.nodes.length ? renderTree(doc.nodes, null) : <p>아직 레이어가 없어요.<br />구역을 추가해 시작하세요.</p>}<button type="button" className="lb-root-drop" title="끌어온 레이어를 여기 놓으면 페이지 맨 끝으로 가요" onClick={e => openLibrary(e.currentTarget, "")}><Plus size={12} />구역 추가</button></div>
       {node && style ? <div className="lb-properties"><div className="lb-control-heading"><strong>배치 속성</strong><span className="lb-device-tag">{device === "desktop" ? "PC" : "모바일"}</span></div><label className="lb-field">이름<input value={node.name} onChange={e => patchNode(n => ({ ...n, name: e.target.value }))} /></label><div className="lb-device-notice">{column ? "모바일 퍼스트 컬럼이에요.\nPC 화면도 모바일 배치를 그대로 씁니다." : device === "desktop" ? "PC의 기본 배치를 편집합니다." : "미지정 값은 PC에서 이어받습니다.\n변경한 속성만 모바일에 적용됩니다."}</div>
         {pageFrame.mode === "contained" && platform === "web" && doc.nodes.includes(node) && <label className="lb-check"><input type="checkbox" checked={!!node.bleed} onChange={e => patchNode(n => ({ ...n, bleed: e.target.checked }))} />컨테이너 무시 · 내용도 화면 끝까지</label>}
         {/* A component draws its own inner layout, so only its own settings lead; spacing and size fold away below. */}
@@ -504,17 +526,17 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
         {style.sizing === "fixed" && <Numeric label="고정 너비" value={style.width} onChange={width => patchStyle({ width })} />}
         {device === "mobile" && <><label className="lb-check"><input type="checkbox" checked={style.hidden} onChange={e => patchStyle({ hidden: e.target.checked })} />모바일에서 이 레이어 숨기기</label><button className="lb-reset" onClick={() => patchNode(n => ({ ...n, mobile: {} }))}><RotateCcw size={12} />모바일 조정 초기화</button></>}
         </>}
-        {isContainerKind(node.kind) && <div className="lb-container-actions"><button onClick={e => openLibrary(e.currentTarget, node.id)}><Plus size={12} />이 안에 컴포넌트 추가</button><button onClick={() => add("frame", node.id, undefined, () => newCell())}><Frame size={12} />칸 추가</button></div>}
+        {isContainerKind(node.kind) && <div className="lb-container-actions"><button onClick={e => openLibrary(e.currentTarget, node.id)}><Plus size={12} />이 안에 구역 추가</button><button onClick={() => add("frame", node.id, undefined, () => newCell())}><Frame size={12} />칸 추가</button></div>}
         <div className="lb-node-actions"><button aria-label="선택 레이어 위로" onClick={() => reorder(-1)}><ArrowUp size={13} /></button><button aria-label="선택 레이어 아래로" onClick={() => reorder(1)}><ArrowDown size={13} /></button><button onClick={removeSelected} title="Delete 키로도 지울 수 있어요"><Trash2 size={13} />삭제</button></div>
       </div> : platform === "web" ? <PageSettings page={pageFrame} onChange={setPage} brand={pageBrand(doc)} focus={focus?.node === "page" ? focus : undefined} /> : <div className="lb-selection-hint"><Frame size={24} strokeWidth={1} /><p>레이어를 선택하면<br />배치와 간격을 조정할 수 있어요.</p></div>}
     </aside><div className="lb-stage-area" data-trash={trash ? true : undefined} onDragOver={trackTrash} onDrop={dropInTrash}>
       {trash && <div className="lb-trash-hint" role="status"><Trash2 size={14} />여기서 놓으면 레이어가 삭제돼요</div>}
-      {notice && !removed && !trash && <div className="lb-toast" role="status">{notice}{notice.includes("불러왔어요") && <button onClick={() => { undo(); setNotice(""); }}>되돌리기</button>}</div>}{removed && !trash && <div className="lb-toast" role="status">‘{removed}’ 레이어를 삭제했어요<button onClick={() => { undo(); setRemoved(null); }}>되돌리기</button></div>}<div className="lb-stage-description"><span>{platform === "app" ? "폰 프레임에서 바로 구성하세요." : phase === "desktop" ? "PC의 구조부터 만드세요. 다음 단계에서 모바일을 다듬습니다." : "같은 구조, 다른 배치. PC와 비교하며 모바일만 조정하세요."}</span><small>{ready ? status : "불러오는 중"}</small></div><div className={`lb-artboards ${phase === "responsive" && platform === "web" ? "lb-compare" : ""}`}>
-      {platform === "web" && <DeviceArtboard mobile={false} active={device === "desktop" || column} onActivate={() => setDevice(column ? "mobile" : "desktop")} onClear={() => setSelected("")} onPage={part => { setSelected(""); setFocus({ node: "page", part, at: ++focusCount.current }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, column)} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} />}
-      {(platform === "app" || phase === "responsive") && <DeviceArtboard mobile active={device === "mobile"} onActivate={() => setDevice("mobile")} onClear={() => setSelected("")} onPage={() => undefined} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, true)} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} />}
+      {notice && !removed && !trash && <div className="lb-toast" role="status">{notice}{fills.has(doc) && notice.includes("채웠어요") && <button onClick={another}>다른 안 보기</button>}{(notice.includes("불러왔어요") || notice.includes("채웠어요")) && <button onClick={() => { undo(); setNotice(""); }}>되돌리기</button>}</div>}{removed && !trash && <div className="lb-toast" role="status">‘{removed}’ 레이어를 삭제했어요<button onClick={() => { undo(); setRemoved(null); }}>되돌리기</button></div>}{startOpen && ready && <StartSheet platform={platform} replacing={doc.nodes.length > 1} onSurprise={() => fill(null, true)} onRecipe={key => fill(key, false)} onClose={() => setStartOpen(false)} />}<div className="lb-stage-description"><span>{doc.nodes.length > 1 ? "글자는 두 번 눌러 바로 고치고, 사진은 눌러서 왼쪽 ‘이미지 올리기’로 바꾸세요." : platform === "app" ? "폰 프레임에서 바로 구성하세요." : phase === "desktop" ? "PC의 구조부터 만드세요. 다음 단계에서 모바일을 다듬습니다." : "같은 구조, 다른 배치. PC와 비교하며 모바일만 조정하세요."}</span>{emptyCells.length > 0 && <button type="button" className="lb-empty-note" onClick={e => openLibrary(e.currentTarget, emptyCells[0].id)}>빈 칸 {emptyCells.length}개 · 채우기</button>}<small>{ready ? status : "불러오는 중"}</small></div><div className={`lb-artboards ${phase === "responsive" && platform === "web" ? "lb-compare" : ""}`}>
+      {platform === "web" && <DeviceArtboard mobile={false} active={device === "desktop" || column} onActivate={() => setDevice(column ? "mobile" : "desktop")} onClear={() => setSelected("")} onPage={part => { setSelected(""); setFocus({ node: "page", part, at: ++focusCount.current }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, column)} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} />}
+      {(platform === "app" || phase === "responsive") && <DeviceArtboard mobile active={device === "mobile"} onActivate={() => setDevice("mobile")} onClear={() => setSelected("")} onPage={() => undefined} onStyle={(id, kind, el) => { if (presetSets[kind]) setPicker({ kind, node: id, anchor: anchorOf(el) }); }} onResize={beginResize} resizing={resizing} doc={doc} selected={selected} onSelect={(id, part) => selectFrom(id, part, true)} onDrag={beginDrag} hint={hint} onHint={trackHint} onDropHint={dropAtHint} onLeave={() => { setHint(null); setImageOver(null); }} removing={trash} imageOver={imageOver} headerPreview={headerPreview ? selected : ""} onAdd={openLibrary} suggest={suggestions} onQuick={quickAdd} />}
     </div><div className="lb-stage-footer"><span><Frame size={12} />{platform === "app" ? "iPhone SE · 375 × 667" : "PC 1440 × 1024 · iPhone SE 375 × 667"}</span>{platform === "web" && <button onClick={() => { setPhase(phase === "desktop" ? "responsive" : "desktop"); setDevice(phase === "desktop" ? "mobile" : "desktop"); }}>{phase === "desktop" ? <>다음 · 모바일 다듬기<ArrowRight size={14} /></> : <><ArrowLeft size={14} />PC 편집으로</>}</button>}</div></div></div>
     {exporting && <div ref={exportStage} className="lb-export-stage" aria-hidden inert>
-      {(["desktop", "mobile"] as const).filter(d => platform === "web" || d === "mobile").map(d => <DeviceArtboard key={d} mobile={d === "mobile"} active={false} onActivate={NOOP} onClear={NOOP} onPage={NOOP} onStyle={NOOP} onResize={NOOP} resizing={null} doc={doc} selected="" onSelect={NOOP} onDrag={NOOP} hint={null} onHint={NOOP} onDropHint={NOOP} onLeave={NOOP} removing={null} imageOver={null} headerPreview="" onAdd={NOOP} />)}
+      {(["desktop", "mobile"] as const).filter(d => platform === "web" || d === "mobile").map(d => <DeviceArtboard key={d} mobile={d === "mobile"} active={false} onActivate={NOOP} onClear={NOOP} onPage={NOOP} onStyle={NOOP} onResize={NOOP} resizing={null} doc={doc} selected="" onSelect={NOOP} onDrag={NOOP} hint={null} onHint={NOOP} onDropHint={NOOP} onLeave={NOOP} removing={null} imageOver={null} headerPreview="" onAdd={NOOP} suggest={[]} onQuick={NOOP} />)}
     </div>}
   </div>;
 }
@@ -533,11 +555,11 @@ const EXPORTS: { format: ExportKind; name: string; note: string; icon: typeof Co
   { format: "markdown", name: "AI용 브리프", note: "바이브코딩용 · AI에게 붙여 넣는 MD 파일", icon: Bot },
   { format: "html", name: "HTML 폴더", note: "index.html · 토큰 CSS · 이미지 ZIP", icon: FileCode2 },
 ];
-function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, onResize, resizing, doc, selected, onSelect, onDrag, onAdd, headerPreview, hint, onHint, onDropHint, onLeave, removing, imageOver }: {
+function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, onResize, resizing, doc, selected, onSelect, onDrag, onAdd, suggest, onQuick, headerPreview, hint, onHint, onDropHint, onLeave, removing, imageOver }: {
   headerPreview: string; mobile: boolean; active: boolean; onActivate: () => void; onClear: () => void; onPage: (part: string) => void; resizing: Resizing | null;
   onStyle: (id: string, kind: LayoutKind, handle: Element) => void;
   onResize: (e: React.PointerEvent, id: string, axis: HandleAxis, box: DOMRect, scale: number, narrow: boolean) => void; doc: LayoutDocument; selected: string; onSelect: (id: string, part?: string) => void;
-  onDrag: (e: DragEvent, payload: { id: string }) => void; onAdd: (el: Element, target: string) => void;
+  onDrag: (e: DragEvent, payload: { id: string }) => void; onAdd: (el: Element, target: string) => void; suggest: LayoutKind[]; onQuick: (kind: LayoutKind) => void;
   hint: DropHint | null; onHint: (e: DragEvent, mobile: boolean) => void; onDropHint: (e: DragEvent, mobile: boolean) => void; onLeave: () => void; removing: string | null; imageOver: ImageSlot | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -610,7 +632,7 @@ function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, 
           : n.kind === "cta" ? <CtaFrame config={withCtaDefaults(n.cta)} mobile={narrow} />
           : n.kind === "footer" ? <FooterFrame config={withFooterDefaults(n.footer)} menu={footerMenu} mobile={narrow} />
           : n.kind === "floating" ? <FloatingFrame config={withFloatingDefaults(n.floating)} mobile={narrow} />
-          : specOf(n.kind) ? <BlockFrame kind={n.kind} config={withBlockDefaults(specOf(n.kind)!, n.block)} mobile={narrow} /> : n.children.length ? render(n.children, n.id) : <button type="button" className="lb-drop-placeholder" onClick={e => { e.stopPropagation(); onAdd(e.currentTarget, n.id); }}><Plus size={24} strokeWidth={1} /><span>{n.kind === "section" ? "컴포넌트를 끌어다 놓거나 눌러서 추가" : "이 칸에 컴포넌트 추가"}</span></button>}
+          : specOf(n.kind) ? <BlockFrame kind={n.kind} config={withBlockDefaults(specOf(n.kind)!, n.block)} mobile={narrow} /> : n.children.length ? render(n.children, n.id) : <button type="button" className="lb-drop-placeholder" onClick={e => { e.stopPropagation(); onAdd(e.currentTarget, n.id); }}><Plus size={24} strokeWidth={1} /><span>{n.kind === "section" ? "비어 있어요 · 눌러서 구역 추가" : "빈 칸 · 눌러서 내용 넣기"}</span></button>}
       </div>;
     });
   }
@@ -622,7 +644,7 @@ function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, 
   const floats = doc.nodes.filter(n => floating(n) && shown(n));
   const parked = doc.nodes.filter(n => floating(n) && !shown(n));
   const flow = doc.nodes.filter(n => n !== sideNode && !floating(n));
-  const page = <>{render(flow, null)}{hint?.edge === "end" && <div className="lb-drop-line lb-drop-end" data-axis="y"><span>여기에 놓기</span></div>}{!doc.nodes.length && <div className="lb-start"><Frame size={44} strokeWidth={1} /><h2>{mobile ? "나의 첫 앱 화면" : "나의 첫 웹 페이지"}</h2><p>헤더, 히어로 같은 컴포넌트를 쌓거나<br />레이아웃으로 칸을 나눠 채워 보세요.</p><button onClick={e => { e.stopPropagation(); onAdd(e.currentTarget, ""); }}><Plus size={17} />첫 컴포넌트 추가</button></div>}<div className="lb-page-add-row"><button className="lb-page-add" aria-haspopup="dialog" onClick={e => { e.stopPropagation(); onAdd(e.currentTarget, ""); }}><Plus size={18} strokeWidth={2.4} /><span>컴포넌트 추가</span></button></div>{gutter && <div className="lb-container-guide" style={{ width: frame.maxWidth }} aria-hidden />}</>;
+  const page = <>{render(flow, null)}{hint?.edge === "end" && <div className="lb-drop-line lb-drop-end" data-axis="y"><span>여기에 놓기</span></div>}{!doc.nodes.length && <div className="lb-start"><Frame size={44} strokeWidth={1} /><h2>{mobile ? "나의 첫 앱 화면" : "나의 첫 웹 페이지"}</h2><p>상단 메뉴, 첫 화면 같은 구역을 쌓거나<br />레이아웃으로 칸을 나눠 채워 보세요.</p><button onClick={e => { e.stopPropagation(); onAdd(e.currentTarget, ""); }}><Plus size={17} />첫 구역 추가</button></div>}<div className="lb-page-add-row"><button className="lb-page-add" aria-haspopup="dialog" onClick={e => { e.stopPropagation(); onAdd(e.currentTarget, ""); }}><Plus size={18} strokeWidth={2.4} /><span>구역 추가</span></button>{suggest.length > 0 && <div className="lb-quick-row"><small>다음에 넣기 좋은 구역</small>{suggest.map(kind => <button key={kind} type="button" title="기본 스타일로 바로 추가" onClick={e => { e.stopPropagation(); onQuick(kind); }}><Plus size={12} />{plainNames[kind] ?? kindNames[kind]}</button>)}</div>}</div>{gutter && <div className="lb-container-guide" style={{ width: frame.maxWidth }} aria-hidden />}</>;
   return <div className={`lb-device-area ${active ? "active" : ""}`} ref={ref} onDragOverCapture={edgeScroll}><button className="lb-artboard-title" onClick={onActivate}>{mobile ? <Smartphone size={13} /> : <Monitor size={13} />}<strong>{mobile ? "iPhone SE" : "Desktop"}</strong><span>{width} × {height}</span>{active && <Check size={12} />}<small>{Math.round(scale * 100)}%</small></button><div className={`lb-device-shell ${mobile ? "lb-phone" : "lb-monitor"}`} ref={shell} style={{ width: width * scale + (mobile ? 24 : 20), height: height * scale + (mobile ? 94 : 44) }}>
     {mobile ? <div className="lb-phone-speaker" /> : <div className="lb-monitor-camera" />}<div className="lb-scaled-viewport" ref={screen} style={{ width: width * scale, height: height * scale }}><div className="lb-viewport" ref={viewport} data-device={mobile ? "mobile" : "desktop"} style={{ width, height, transform: `scale(${scale})`, "--lb-scale": scale, "--lb-vh": `${height}px` } as CSSProperties} onClick={() => { onActivate(); onClear(); }}
       onDragOver={e => onHint(e, narrow)} onDrop={e => onDropHint(e, narrow)} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }}><div className="lb-page-content" data-page={mobile ? undefined : frame.mode}>{column ? <ColumnPage frame={frame} brand={pageBrand(doc)} onPart={onPage}>{page}</ColumnPage>
