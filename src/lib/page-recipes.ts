@@ -19,7 +19,10 @@ export type RecipeStep = { kind: LayoutKind; pick?: string[] };
 type Slot = { chance: number; of: RecipeStep[] };
 export type RecipePlatform = "web" | "app";
 // `copy` names the set of texts in page-recipe-copy.ts written for this purpose.
-export type PageRecipe = { key: string; name: string; note: string; platform: RecipePlatform; steps: RecipeStep[]; slots?: Slot[]; min?: number; copy?: string };
+// `tones` are the place-type choices under a purpose, each leading to a narrower recipe; a `hidden` recipe is
+// reached only that way and is not listed on its own.
+export type RecipeTone = { label: string; recipe: string };
+export type PageRecipe = { key: string; name: string; note: string; platform: RecipePlatform; steps: RecipeStep[]; slots?: Slot[]; min?: number; copy?: string; tones?: RecipeTone[]; hidden?: boolean };
 
 const s = (kind: LayoutKind, ...pick: string[]): RecipeStep => (pick.length ? { kind, pick } : { kind });
 const slot = (chance: number, ...of: RecipeStep[]): Slot => ({ chance, of });
@@ -34,45 +37,75 @@ function typical(slots: Slot[]): RecipeStep[] {
     return [step];
   });
 }
-const recipe = (key: string, name: string, note: string, platform: RecipePlatform, min: number, slots: Slot[], copy = key): PageRecipe =>
-  ({ key, name, note, platform, min, slots, steps: typical(slots), copy });
+const recipe = (key: string, name: string, note: string, platform: RecipePlatform, min: number, slots: Slot[], more: { copy?: string; tones?: RecipeTone[]; hidden?: boolean } = {}): PageRecipe =>
+  ({ key, name, note, platform, min, slots, steps: typical(slots), copy: key, ...more });
 
 const webHeader = (...pick: string[]) => slot(1, s("header", ...pick, "default"));
 const tabbar = slot(1, s("floating", "tabbar"));
 
 export const pageRecipes: PageRecipe[] = [
-  recipe("shop", "가게 소개", "동네 가게 · 매장을 알리는 페이지", "web", 6, [
-    webHeader("minimal", "center"), slot(1, s("hero", "default", "split", "brand", "band")),
-    slot(.8, s("split", "zigzag", "left", "boxed", "bigphoto")), slot(.7, s("gallery", "grid", "masonry", "wide"), s("cards", "grid", "overlay", "list")),
-    slot(.45, s("cards", "grid", "list", "slider"), s("promo", "card", "split", "strip"), s("steps", "row", "cards")), slot(.75, s("reviews", "grid", "quote", "slider")),
-    slot(.3, s("faq", "split", "cards"), s("newsletter", "inline", "center", "card")), slot(1, s("location", "left", "top")), slot(1, s("footer", "info", "minimal", "brand"))]),
-  recipe("promo", "프로모션 랜딩", "할인 · 이벤트를 알리는 한 장", "web", 6, [
+  // The six purposes offered in the start sheet: what the page is for, not what trade its owner is in.
+  recipe("intro", "소개 페이지", "우리가 누구인지 알리기", "web", 7, [
+    webHeader("minimal", "center", "corporate"), slot(1, s("hero", "default", "split", "text", "brand")),
+    slot(.9, s("split", "zigzag", "left", "boxed"), s("about", "greeting", "values")), slot(.6, s("gallery", "grid", "masonry", "wide"), s("cards", "grid", "overlay", "list"), s("stats")),
+    slot(.45, s("cards", "features", "grid"), s("steps", "row", "cards"), s("team")), slot(.7, s("reviews", "grid", "quote", "slider"), s("logos", "plain", "box")),
+    slot(.3, s("faq", "split", "cards")), slot(.9, s("location", "left", "top"), s("cta", "contacts", "boxed", "split")), slot(1, s("footer", "info", "columns", "minimal"))],
+    { tones: [{ label: "가게", recipe: "shop" }, { label: "회사", recipe: "company" }, { label: "개인 · 팀", recipe: "person" }] }),
+  recipe("offer", "상품 · 서비스 소개", "무엇을 제공하는지 보여 주기", "web", 7, [
+    webHeader("minimal", "commerce", "center"), slot(1, s("hero", "split", "default", "brand", "text")),
+    slot(1, s("cards", "features", "grid", "overlay"), s("tabs")), slot(.7, s("split", "zigzag", "left", "bigphoto"), s("gallery", "grid", "wide"), s("video", "contained", "split")),
+    slot(.5, s("steps", "row", "cards"), s("stats"), s("logos", "plain", "box", "line")), slot(.5, s("pricing"), s("table", "compare", "cards")),
+    slot(.7, s("reviews", "grid", "slider", "quote")), slot(.4, s("faq", "split", "cards", "numbered")), slot(1, s("cta", "band", "boxed", "split")), slot(1, s("footer", "columns", "info", "minimal"))],
+    { tones: [{ label: "상품", recipe: "store" }, { label: "서비스 · 앱", recipe: "service" }] }),
+  recipe("menu", "메뉴 · 가격 안내", "무엇을 얼마에 하는지 알리기", "web", 7, [
+    webHeader("minimal", "center"), slot(1, s("hero", "default", "split", "band", "brand")),
+    slot(1, s("table", "line", "striped", "cards"), s("pricing"), s("cards", "list", "grid")), slot(.6, s("gallery", "grid", "masonry"), s("cards", "grid", "overlay", "slider")),
+    slot(.4, s("promo", "card", "strip", "split"), s("steps", "row", "cards")), slot(.6, s("reviews", "grid", "slider", "quote")),
+    slot(.35, s("faq", "split", "cards")), slot(.4, s("cta", "contacts", "band", "boxed")), slot(1, s("location", "left", "top")), slot(1, s("footer", "info", "minimal", "brand"))]),
+  recipe("promo", "프로모션 랜딩", "할인 · 이벤트 · 출시 알리기", "web", 7, [
     webHeader("minimal", "commerce"), slot(1, s("hero", "brand", "band", "default", "split")),
     slot(.9, s("promo", "split", "card", "strip"), s("coupons")), slot(.9, s("cards", "grid", "overlay", "list"), s("productlist", "shop", "minimal")),
     slot(.5, s("steps", "row", "cards"), s("faq", "split", "cards", "numbered")), slot(.7, s("reviews", "slider", "grid", "quote"), s("stats")),
     slot(.9, s("cta", "countdown", "band", "boxed", "split")), slot(1, s("footer", "minimal", "info"))]),
-  recipe("service", "서비스 소개", "앱 · SaaS · 사이드 프로젝트", "web", 6, [
-    webHeader("minimal", "center"), slot(1, s("hero", "split", "text", "default", "brand")),
-    slot(.7, s("logos", "plain", "box", "line"), s("stats"), s("marquee", "logos", "keywords")), slot(1, s("cards", "features", "grid", "stats"), s("tabs"), s("split", "zigzag", "left", "boxed")),
-    slot(.7, s("steps", "row", "cards"), s("split", "zigzag", "left"), s("video", "contained", "split")), slot(.6, s("pricing"), s("table", "compare", "cards")),
-    slot(.6, s("faq", "split", "cards", "numbered"), s("reviews", "grid", "quote")), slot(.4, s("reviews", "grid", "slider"), s("team")),
-    slot(.85, s("cta", "boxed", "band", "split"), s("newsletter", "center", "card", "inline")), slot(1, s("footer", "columns", "minimal", "newsletter"))]),
-  recipe("company", "회사 소개", "회사 · 팀 · 오시는 길", "web", 6, [
-    webHeader("corporate", "minimal"), slot(1, s("hero", "default", "notice", "split", "text")),
-    slot(.8, s("about", "values", "greeting"), s("split", "left", "zigzag")), slot(.7, s("stats"), s("logos", "box", "line", "plain")),
-    slot(.7, s("split", "left", "zigzag", "bigphoto"), s("cards", "features", "grid"), s("steps", "years", "timeline")), slot(.6, s("team"), s("reviews", "quote", "grid")),
-    slot(.4, s("cards", "board", "list"), s("faq", "split", "numbered")), slot(.8, s("location", "left", "top"), s("cta", "contacts", "split", "boxed")), slot(1, s("footer", "columns", "info"))]),
-  recipe("portfolio", "포트폴리오", "작업물 · 후기 · 문의", "web", 5, [
+  recipe("event", "행사 · 모집 안내", "일시와 장소를 알리고 신청받기", "web", 7, [
+    webHeader("minimal", "center"), slot(1, s("hero", "brand", "default", "band", "split")),
+    slot(.8, s("split", "left", "zigzag", "boxed"), s("about", "greeting", "values")), slot(1, s("steps", "timeline", "row", "cards"), s("table", "line", "striped")),
+    slot(.7, s("team", "circle", "grid"), s("cards", "grid", "list", "features")), slot(.5, s("stats"), s("gallery", "grid", "masonry"), s("reviews", "quote", "grid")),
+    slot(.6, s("faq", "split", "numbered", "cards")), slot(.7, s("location", "left", "top")), slot(1, s("cta", "countdown", "band", "boxed", "split")), slot(1, s("footer", "minimal", "info"))]),
+  recipe("portfolio", "포트폴리오", "작업물을 보여 주고 문의 받기", "web", 6, [
     webHeader("center", "minimal"), slot(1, s("hero", "text", "split", "default")),
     slot(1, s("gallery", "masonry", "wide", "grid"), s("cards", "stagger", "overlay")), slot(.6, s("cards", "stagger", "overlay", "grid"), s("split", "bigphoto", "zigzag"), s("compare")),
     slot(.5, s("about", "greeting"), s("stats"), s("steps", "row", "cards")), slot(.7, s("reviews", "quote", "grid"), s("logos", "plain", "line")),
     slot(.85, s("cta", "contacts", "boxed", "split", "band")), slot(1, s("footer", "minimal", "poster"))]),
+
+  // Narrower takes on a purpose, reached through its place-type choices rather than listed on their own.
+  recipe("shop", "소개 페이지 · 가게", "동네 가게 · 매장을 알리는 페이지", "web", 7, [
+    webHeader("minimal", "center"), slot(1, s("hero", "default", "split", "brand", "band")),
+    slot(.8, s("split", "zigzag", "left", "boxed", "bigphoto")), slot(.7, s("gallery", "grid", "masonry", "wide"), s("cards", "grid", "overlay", "list")),
+    slot(.45, s("cards", "grid", "list", "slider"), s("promo", "card", "split", "strip"), s("steps", "row", "cards")), slot(.75, s("reviews", "grid", "quote", "slider")),
+    slot(.3, s("faq", "split", "cards"), s("newsletter", "inline", "center", "card")), slot(1, s("location", "left", "top")), slot(1, s("footer", "info", "minimal", "brand"))], { hidden: true }),
+  recipe("company", "소개 페이지 · 회사", "회사 · 팀 · 오시는 길", "web", 7, [
+    webHeader("corporate", "minimal"), slot(1, s("hero", "default", "notice", "split", "text")),
+    slot(.8, s("about", "values", "greeting"), s("split", "left", "zigzag")), slot(.7, s("stats"), s("logos", "box", "line", "plain")),
+    slot(.7, s("split", "left", "zigzag", "bigphoto"), s("cards", "features", "grid"), s("steps", "years", "timeline")), slot(.6, s("team"), s("reviews", "quote", "grid")),
+    slot(.4, s("cards", "board", "list"), s("faq", "split", "numbered")), slot(.8, s("location", "left", "top"), s("cta", "contacts", "split", "boxed")), slot(1, s("footer", "columns", "info"))], { hidden: true }),
+  recipe("person", "소개 페이지 · 개인 · 팀", "나와 우리 팀을 알리는 페이지", "web", 6, [
+    webHeader("minimal", "center"), slot(1, s("hero", "text", "split", "default")),
+    slot(.9, s("about", "greeting"), s("split", "left", "zigzag")), slot(.7, s("cards", "grid", "features", "stagger"), s("gallery", "masonry", "grid")),
+    slot(.5, s("steps", "timeline", "years", "row"), s("stats")), slot(.5, s("reviews", "quote", "grid"), s("logos", "plain", "line")),
+    slot(1, s("cta", "contacts", "boxed", "split")), slot(1, s("footer", "minimal", "info"))], { hidden: true }),
+  recipe("service", "상품 · 서비스 소개 · 서비스", "앱 · SaaS · 사이드 프로젝트", "web", 7, [
+    webHeader("minimal", "center"), slot(1, s("hero", "split", "text", "default", "brand")),
+    slot(.7, s("logos", "plain", "box", "line"), s("stats"), s("marquee", "logos", "keywords")), slot(1, s("cards", "features", "grid", "stats"), s("tabs"), s("split", "zigzag", "left", "boxed")),
+    slot(.7, s("steps", "row", "cards"), s("split", "zigzag", "left"), s("video", "contained", "split")), slot(.6, s("pricing"), s("table", "compare", "cards")),
+    slot(.6, s("faq", "split", "cards", "numbered"), s("reviews", "grid", "quote")), slot(.4, s("reviews", "grid", "slider"), s("team")),
+    slot(.85, s("cta", "boxed", "band", "split"), s("newsletter", "center", "card", "inline")), slot(1, s("footer", "columns", "minimal", "newsletter"))], { hidden: true }),
   // A one-page site cannot take orders, so this one shows the products and points to where they are sold.
-  recipe("store", "상품 소개", "상품 · 특징 · 후기 · 구매처", "web", 6, [
+  recipe("store", "상품 · 서비스 소개 · 상품", "상품 · 특징 · 후기 · 구매처", "web", 7, [
     webHeader("commerce", "minimal"), slot(1, s("hero", "split", "band", "brand", "default")),
     slot(1, s("cards", "grid", "overlay", "slider", "list")), slot(.7, s("split", "zigzag", "left", "bigphoto"), s("gallery", "grid", "wide", "masonry")),
     slot(.5, s("promo", "strip", "card", "split"), s("steps", "row", "cards")), slot(.7, s("reviews", "grid", "slider", "quote")),
-    slot(.4, s("faq", "split", "cards")), slot(1, s("cta", "band", "boxed", "split", "image")), slot(1, s("footer", "columns", "info", "minimal"))]),
+    slot(.4, s("faq", "split", "cards")), slot(1, s("cta", "band", "boxed", "split", "image")), slot(1, s("footer", "columns", "info", "minimal"))], { hidden: true }),
 
   recipe("app-home", "홈 화면", "검색 · 배너 · 바로가기 · 추천", "app", 4, [
     slot(1, s("header", "default"), s("appbar", "large", "center", "brand")), slot(.85, s("search", "pill", "box")), slot(.85, s("banners", "peek", "strip", "square")),
@@ -92,19 +125,20 @@ export const pageRecipes: PageRecipe[] = [
 // landing page (or an app home) and uses copy that fits any subject.
 export const AUTO_RECIPE_KEY = "auto";
 const autoRecipes: Record<RecipePlatform, PageRecipe> = {
-  web: recipe(AUTO_RECIPE_KEY, "자동 완성", "누를 때마다 다른 구성", "web", 6, [
+  web: recipe(AUTO_RECIPE_KEY, "자동 완성", "누를 때마다 다른 구성", "web", 7, [
     slot(1, s("header", "minimal", "center", "corporate", "commerce", "default")), slot(1, s("hero", "default", "split", "text", "brand", "band", "notice")),
     slot(.55, s("logos"), s("stats"), s("marquee", "logos", "keywords", "band")), slot(1, s("cards", "features", "grid", "overlay", "list", "stagger"), s("split"), s("steps"), s("tabs")),
     slot(.6, s("gallery"), s("video", "contained", "split"), s("cards", "slider", "overlay", "stagger"), s("split")), slot(.35, s("split"), s("steps"), s("tabs"), s("cards", "features", "grid")),
     slot(.75, s("reviews"), s("team"), s("faq")), slot(.4, s("pricing"), s("promo"), s("table", "compare", "cards")), slot(.45, s("location"), s("newsletter")),
-    slot(.7, s("cta", "band", "boxed", "split", "banner", "image")), slot(1, s("footer", "info", "columns", "brand", "minimal", "newsletter", "cta"))], "general"),
+    slot(.7, s("cta", "band", "boxed", "split", "banner", "image")), slot(1, s("footer", "info", "columns", "brand", "minimal", "newsletter", "cta"))], { copy: "general" }),
   app: recipe(AUTO_RECIPE_KEY, "자동 완성", "누를 때마다 다른 구성", "app", 4, [
     slot(1, s("header", "default"), s("appbar", "large", "center", "brand")), slot(.7, s("search", "pill", "box")), slot(.75, s("banners", "peek", "strip", "square")), slot(.65, s("iconmenu", "grid", "circle", "scroll")),
     slot(1, s("cards", "slider", "list", "grid"), s("productlist", "shop", "minimal", "cart"), s("ranking"), s("coupons"), s("reviews", "slider", "grid"), s("feed")),
-    slot(.6, s("cards", "slider", "list"), s("productlist", "shop", "minimal"), s("ranking"), s("coupons"), s("feed")), slot(.25, s("coupons"), s("notices"), s("reviews", "slider", "grid")), tabbar], "general-app"),
+    slot(.6, s("cards", "slider", "list"), s("productlist", "shop", "minimal"), s("ranking"), s("coupons"), s("feed")), slot(.25, s("coupons"), s("notices"), s("reviews", "slider", "grid")), tabbar], { copy: "general-app" }),
 };
 
-export const recipesFor = (platform: RecipePlatform) => pageRecipes.filter(r => r.platform === platform);
+// The recipes listed in the start sheet for a platform.
+export const recipesFor = (platform: RecipePlatform) => pageRecipes.filter(r => r.platform === platform && !r.hidden);
 export const recipeByKey = (key: string) => pageRecipes.find(r => r.key === key);
 // Plain words for the base sections, used wherever a name is shown to someone who may not know the jargon.
 export const plainNames: Partial<Record<LayoutKind, string>> = { header: "상단 메뉴", hero: "첫 화면", cards: "카드", cta: "가입 · 문의 유도", footer: "하단 정보", floating: "떠 있는 버튼" };
@@ -121,7 +155,7 @@ export function pickRecipe(platform: RecipePlatform, rand: () => number = Math.r
 }
 
 // One page drawn from a recipe's slots: which slots appear, and which section fills each. No section
-// appears twice, and a draw too short to read as a page switches skipped slots on, in page order.
+// appears twice, and a draw too short to read as a page switches skipped slots on, picked at random.
 export function drawSteps(recipe: PageRecipe, rand: () => number = Math.random): RecipeStep[] {
   const slots = recipe.slots;
   if (!slots) return recipe.steps;
@@ -137,10 +171,26 @@ export function drawSteps(recipe: PageRecipe, rand: () => number = Math.random):
     });
   };
   let page = steps();
-  for (let i = 0; page.length < (recipe.min ?? 0) && i < slots.length; i++) {
-    if (!on[i]) { on[i] = true; page = steps(); }
+  for (let tries = 0; page.length < (recipe.min ?? 0) && tries < slots.length; tries++) {
+    const off = on.flatMap((used, i) => (used ? [] : [i]));
+    if (!off.length) break;
+    on[draw(off, rand)] = true; page = steps();
   }
-  return page;
+  return recipe.platform === "web" ? mixed(page, rand) : page;
+}
+
+// Varies the order of a web page's body. The header and the first screen stay on top and the closing
+// section and footer stay at the end; in between, neighbours sometimes trade places, so a section moves
+// one place at most and the page still reads in a normal order.
+const SWAP = .35;
+// Sections that belong near the end of a page: they may move down, never up.
+const LATE = new Set<LayoutKind>(["faq", "location", "cta", "newsletter", "form"]);
+function mixed(page: RecipeStep[], rand: () => number): RecipeStep[] {
+  const next = [...page];
+  for (let i = 2; i < next.length - 3; i++) {
+    if (rand() < SWAP && !LATE.has(next[i + 1].kind)) { [next[i], next[i + 1]] = [next[i + 1], next[i]]; i++; }
+  }
+  return next;
 }
 
 // An auto-completed page: a fresh draw of the general shape, ready for buildRecipe to style.
@@ -208,7 +258,7 @@ export function buildRecipe(recipe: PageRecipe, options: { menu: HeaderMobileMen
     const key = vary ? draw(pool, rand) : pool[0];
     const node = step.kind === "header" && header ? header : newLayoutNode(step.kind);
     const styled = key && key !== "default" && set ? set.apply(node, key, menu) : node;
-    const copies = texts?.[step.kind];
+    const copies = texts?.[step.kind] ?? (recipe.platform === "web" ? recipeCopy.general[step.kind] : undefined);
     const written = copies?.length ? applyCopy(styled, vary ? draw(copies, rand) : copies[0]) : styled;
     return step.kind === "header" && recipe.platform === "web" ? onePageHeader(written, header, kinds, recipe.copy, menu) : written;
   });

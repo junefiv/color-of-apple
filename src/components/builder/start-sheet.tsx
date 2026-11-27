@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Dices, SquarePlus, X } from "lucide-react";
-import { recipeSections, recipesFor, type RecipePlatform } from "@/lib/page-recipes";
+import { recipesFor, type RecipePlatform } from "@/lib/page-recipes";
 
 // Shown over the stage when a page is new (and from the toolbar afterwards): three ways to start,
 // so nobody has to face an empty page and the whole component list first.
@@ -30,10 +30,13 @@ export function StartSheet({ platform, replacing, brand, onSurprise, onRecipe, o
         <Dices size={22} aria-hidden />
         <span><b>자동 완성</b><small>구역 구성과 스타일을 자연스럽게 채우고, 메뉴도 들어간 구역에 맞춰 만들어요. ‘다른 안 보기’를 누를 때마다 달라져요.</small></span>
       </button>
-      <h3>용도에 맞는 구성 고르기</h3>
-      <div className="lb-start-recipes">{recipesFor(platform).map(recipe => <button key={recipe.key} type="button" onClick={() => onRecipe(recipe.key, name)}>
-        <b>{recipe.name}</b><small>{recipe.note}</small><span>{recipeSections(recipe).join(" · ")}</span>
-      </button>)}</div>
+      <h3>용도에 맞는 구성 고르기<small>누를 때마다 구역 구성과 순서, 스타일, 문구가 달라져요.</small></h3>
+      {/* A purpose is one press; its place-type choices are a second, optional way in that brings copy written for that kind of place. */}
+      <div className="lb-start-recipes">{recipesFor(platform).map(recipe => <div key={recipe.key} className="lb-start-recipe">
+        <button type="button" className="lb-start-recipe-main" onClick={() => onRecipe(recipe.key, name)}><b>{recipe.name}</b><small>{recipe.note}</small></button>
+        {recipe.tones && <div className="lb-start-tones" role="group" aria-label={`${recipe.name} · 어떤 곳인가요?`}><small>어떤 곳인가요?</small>
+          {recipe.tones.map(tone => <button key={tone.recipe} type="button" onClick={() => onRecipe(tone.recipe, name)}>{tone.label}</button>)}</div>}
+      </div>)}</div>
       <button type="button" className="lb-start-blank" onClick={onClose}><SquarePlus size={15} aria-hidden />{replacing ? "그대로 두고 닫기" : "빈 페이지에서 구역을 하나씩 쌓기"}</button>
     </div>
   </div>;

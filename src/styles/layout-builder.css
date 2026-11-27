@@ -173,11 +173,16 @@
 .lb-start-surprise small{font-size:12px;line-height:1.5}
 .lb-start-card h3{margin:6px 0 0;font-size:12px;font-weight:600;color:#8a8a96}
 .lb-start-recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
-.lb-start-recipes button{display:grid;align-content:start;gap:3px;padding:12px 13px;border:1px solid #e3e3ea;border-radius:10px;background:#fbfbfc;color:#2c2c35;text-align:left;transition:border-color .15s,box-shadow .15s,background-color .15s}
-.lb-start-recipes button:hover{border-color:#a9a9b6;background:#fff;box-shadow:0 4px 14px rgb(22 22 28/8%)}
+.lb-start-recipe{display:flex;flex-direction:column;border:1px solid #e3e3ea;border-radius:10px;background:#fbfbfc;color:#2c2c35;transition:border-color .15s,box-shadow .15s,background-color .15s}
+.lb-start-recipe:hover,.lb-start-recipe:focus-within{border-color:#a9a9b6;background:#fff;box-shadow:0 4px 14px rgb(22 22 28/8%)}
+.lb-start-recipe-main{flex:1;display:grid;align-content:start;gap:3px;padding:12px 13px;border:0;border-radius:10px;background:none;color:inherit;text-align:left}
+.lb-start-tones{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:0 11px 11px}
+.lb-start-tones>small{width:100%;font-size:11px;color:#9a9aa6}
+.lb-start-tones>button{padding:4px 10px;border:1px solid #d9d9e1;border-radius:999px;background:#fff;color:#3c3c46;font-size:11.5px;font-weight:600}
+.lb-start-tones>button:hover{border-color:#202027;background:#202027;color:#fff}
+.lb-start-card h3>small{display:block;margin-top:3px;font-size:11.5px;font-weight:400;color:#a0a0ab}
 .lb-start-recipes b{font-size:13.5px;font-weight:650}
 .lb-start-recipes small{font-size:11.5px;color:#7d7d89}
-.lb-start-recipes span{margin-top:4px;font-size:11px;line-height:1.55;color:#a0a0ab}
 .lb-start-blank{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1px dashed #d6d6de;border-radius:10px;background:none;color:#62626d;font-size:12.5px}
 .lb-start-blank:hover{background:#f6f6f9;color:#2c2c35}
 .lb-start-sheet button{cursor:pointer;font-family:inherit}
@@ -195,7 +200,7 @@ button.lb-root-drop:focus-visible{outline:2px solid #6b6bf2;outline-offset:1px}
 .lb-quick-row button:focus-visible{outline:calc(2 * var(--lb-unscale)) solid #6b6bf2;outline-offset:calc(2 * var(--lb-unscale))}
 @media(max-width:1100px){.lb-history .lb-recipe-open b,.lb-history .lb-recipe-again b{display:none}.lb-history .lb-recipe-open,.lb-history .lb-recipe-again{padding:5px 7px}}
 @media(max-width:700px){.lb-start-sheet{padding:14px 10px}.lb-start-card{padding:16px}.lb-empty-note{font-size:11px}}
-@media(prefers-reduced-motion:reduce){.lb-start-surprise,.lb-start-recipes button{transition:none}.lb-start-surprise:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.lb-start-surprise,.lb-start-recipe{transition:none}.lb-start-surprise:hover{transform:none}}
 /* Second pass: the name field of the start sheet and a hint that is easy to read. */
 .lb-start-name{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:#3c3c46}
 .lb-start-name>span>small{font-weight:400;color:#9a9aa6}

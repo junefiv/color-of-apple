@@ -7,6 +7,7 @@ import { menuNames, recipeCopy } from "../src/lib/page-recipe-copy";
 import { applyBrand, autoRecipe, buildRecipe, drawSteps, menuFor, pageRecipes, pickRecipe, recipesFor, recipeSections, suggestNext } from "../src/lib/page-recipes";
 
 const doc = (nodes: LayoutDocument["nodes"]): LayoutDocument => ({ version: 1, menu: "overlay", nodes });
+const webRecipes = pageRecipes.filter(r => r.platform === "web");
 // A repeatable stand-in for Math.random.
 const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
@@ -71,7 +72,7 @@ describe("page recipes", () => {
   });
 
   it("redraws the structure of a named recipe on every take while keeping the frame of a normal page", () => {
-    for (const recipe of recipesFor("web")) {
+    for (const recipe of webRecipes) {
       const orders = new Set<string>();
       for (let seed = 1; seed <= 80; seed++) {
         const kinds = drawSteps(recipe, seeded(seed)).map(step => step.kind);
@@ -101,7 +102,7 @@ describe("page recipes", () => {
 
   it("builds the menu of a web page from the sections that are really on it, on every take", () => {
     const named = (purpose: string, kind: string) => menuNames[purpose]?.[kind as "hero"] ?? menuNames.general[kind as "hero"];
-    for (const recipe of [...recipesFor("web"), autoRecipe("web", seeded(3))]) for (let seed = 0; seed <= 60; seed++) {
+    for (const recipe of [...webRecipes, autoRecipe("web", seeded(3))]) for (let seed = 0; seed <= 60; seed++) {
       const source = recipe.key === "auto" ? autoRecipe("web", seeded(seed + 1)) : recipe;
       const page = buildRecipe(source, { menu: "overlay", vary: seed > 0, rand: seeded(seed) });
       const header = page.find(n => n.kind === "header")!.header!;
@@ -137,13 +138,13 @@ describe("page recipes", () => {
   });
 
   it("never draws a contact form, which a published page could not send", () => {
-    for (const recipe of recipesFor("web")) for (let seed = 1; seed <= 60; seed++) expect(drawSteps(recipe, seeded(seed)).some(step => step.kind === "form"), recipe.key).toBe(false);
+    for (const recipe of webRecipes) for (let seed = 1; seed <= 60; seed++) expect(drawSteps(recipe, seeded(seed)).some(step => step.kind === "form"), recipe.key).toBe(false);
     for (let seed = 1; seed <= 120; seed++) expect(autoRecipe("web", seeded(seed)).steps.some(step => step.kind === "form")).toBe(false);
   });
 
   it("introduces products and points to where they are sold, since a one-page site cannot take orders", () => {
     const store = pageRecipes.find(r => r.key === "store")!;
-    expect(store.name).toBe("상품 소개");
+    expect(store.hidden).toBe(true);
     for (let seed = 1; seed <= 80; seed++) {
       const kinds = drawSteps(store, seeded(seed)).map(step => step.kind);
       expect(kinds).toContain("cards");
@@ -153,6 +154,45 @@ describe("page recipes", () => {
     const page = buildRecipe(store, { menu: "overlay" });
     expect(page.find(n => n.kind === "cta")?.cta?.primary).toBe("구매하러 가기");
     expect(page[0].header?.items.at(-1)?.label).toBe("구매처");
+  });
+
+  it("lists six purposes for a web page, with place-type choices that lead to recipes of their own", () => {
+    expect(recipesFor("web").map(r => r.name)).toEqual(["소개 페이지", "상품 · 서비스 소개", "메뉴 · 가격 안내", "프로모션 랜딩", "행사 · 모집 안내", "포트폴리오"]);
+    const tones = recipesFor("web").flatMap(r => r.tones ?? []);
+    expect(tones.map(tone => tone.label)).toEqual(["가게", "회사", "개인 · 팀", "상품", "서비스 · 앱"]);
+    for (const tone of tones) {
+      const target = pageRecipes.find(r => r.key === tone.recipe);
+      expect(target?.hidden, tone.recipe).toBe(true);
+      expect(target?.platform).toBe("web");
+    }
+    // Everything hidden is reachable, and every purpose has copy of its own.
+    expect(pageRecipes.filter(r => r.hidden).map(r => r.key).sort()).toEqual(tones.map(tone => tone.recipe).sort());
+    for (const recipe of webRecipes) expect(recipeCopy[recipe.copy!]?.hero?.length, recipe.key).toBeGreaterThan(1);
+  });
+
+  it("never leaves a filled web page with a stock English heading", () => {
+    for (const recipe of [...webRecipes, autoRecipe("web", seeded(9))]) for (let seed = 1; seed <= 40; seed++) {
+      const source = recipe.key === "auto" ? autoRecipe("web", seeded(seed)) : recipe;
+      for (const node of buildRecipe(source, { menu: "overlay", vary: true, rand: seeded(seed) })) {
+        const eyebrow = (node.block?.eyebrow ?? node.hero?.eyebrow ?? node.cards?.eyebrow ?? node.cta?.eyebrow ?? "") as string;
+        expect(/^[A-Z][A-Z ]+$/.test(eyebrow), `${source.key} #${seed}: ${node.kind} says ${eyebrow}`).toBe(false);
+      }
+    }
+  });
+
+  it("varies the order of the body but never the frame, and moves a section one place at most", () => {
+    const intro = pageRecipes.find(r => r.key === "intro")!;
+    const slotOf = (kind: string) => intro.slots!.findIndex(slot => slot.of.some(step => step.kind === kind));
+    let swapped = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const kinds = drawSteps(intro, seeded(seed)).map(step => step.kind);
+      expect(kinds.slice(0, 2)).toEqual(["header", "hero"]);
+      expect(kinds.at(-1)).toBe("footer");
+      expect(["location", "cta", "faq", "reviews", "logos", "cards", "steps", "team", "gallery", "stats", "split", "about"]).toContain(kinds.at(-2));
+      if (kinds.some((kind, i) => i > 0 && slotOf(kind) < slotOf(kinds[i - 1]))) swapped++;
+    }
+    expect(swapped).toBeGreaterThan(30);
+    expect(swapped).toBeLessThan(190);
   });
 
   it("leaves a menu the person renamed alone", () => {
@@ -181,6 +221,7 @@ describe("page recipes", () => {
       expect(kinds.at(-1)).toBe("footer");
       expect(kinds.length, kinds.join()).toBeGreaterThanOrEqual(6);
       expect(kinds.length).toBeLessThanOrEqual(11);
+      expect(kinds.length, kinds.join()).toBeGreaterThanOrEqual(7);
       expect(new Set(kinds).size).toBe(kinds.length);
       expect(kinds.every(kind => isComponentKind(kind) && !isOverlayBlock(kind))).toBe(true);
       expect(validLayoutDocument(doc(buildRecipe(web, { menu: "overlay", vary: true, rand: seeded(seed + 1000) })))).toBe(true);
