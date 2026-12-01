@@ -1,6 +1,7 @@
 import { chk, icon, img, list, rng, seg, sel, t, type BlockSpec, type Config } from "./block-schema";
 import { aligns, head, headDefaults, P, style, styleDefaults } from "./block-helpers";
 import { moreBlockPadding, moreBlockSpecs, MORE_KINDS } from "./blocks-more";
+import { docBlockPadding, docBlockSpecs, DOC_KINDS } from "./blocks-doc";
 import { MOBILE_LABEL as ML, mobileMode as MM } from "./mobile-modes";
 
 // The remaining common components from the survey (docs/component-patterns.md, "사이트별 보유 빈도"):
@@ -266,10 +267,10 @@ const appbanner: BlockSpec = { kind: "appbanner", name: "앱 다운로드 배너
   presets: [P("strip", "위 띠", "페이지 맨 위 얇은 띠", { variant: "strip", surface: "subtle" }), P("card", "카드", "본문 사이 둥근 카드", { variant: "card", surface: "inverse" })],
 };
 
-export const BLOCK_KINDS = [...MORE_KINDS, "split", "tabs", "marquee", "video", "form", "faq", "steps", "subhero", "board", "post", "location", "about", "product", "table", "popup", "intro", "consent", "progress", "appbar", "search", "sheet", "toast", "empty", "appbanner"] as const;
+export const BLOCK_KINDS = [...MORE_KINDS, ...DOC_KINDS, "split", "tabs", "marquee", "video", "form", "faq", "steps", "subhero", "board", "post", "location", "about", "product", "table", "popup", "intro", "consent", "progress", "appbar", "search", "sheet", "toast", "empty", "appbanner"] as const;
 export type BlockKindName = (typeof BLOCK_KINDS)[number];
-export const blockSpecs: BlockSpec[] = [split, tabs, marquee, video, form, faq, steps, subhero, board, post, location, about, product, table, popup, intro, consent, progress, appbar, search, sheet, toast, empty, appbanner, ...moreBlockSpecs]
+export const blockSpecs: BlockSpec[] = [split, tabs, marquee, video, form, faq, steps, subhero, board, post, location, about, product, table, popup, intro, consent, progress, appbar, search, sheet, toast, empty, appbanner, ...moreBlockSpecs, ...docBlockSpecs]
   .map(spec => ({ ...spec, defaults: () => ({ ...styleDefaults, ...spec.defaults() }) }));
-Object.assign(blockPadding, moreBlockPadding);
+Object.assign(blockPadding, moreBlockPadding, docBlockPadding);
 export const isOverlayBlock = (kind: string) => specOf(kind)?.place === "overlay";
 export const specOf = (kind: string): BlockSpec | undefined => blockSpecs.find(s => s.kind === kind);

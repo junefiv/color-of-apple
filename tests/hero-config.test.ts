@@ -59,11 +59,15 @@ describe("hero config", () => {
     expect(vars["--hr-radius"]).toBe("6px");
     expect(applyHeroPreset({ ...defaultHero(), buttonRadius: 0, buttonStyle: "outline" }, heroPresets[0])).toMatchObject({ buttonRadius: 0, buttonStyle: "outline" });
   });
-  it("stores dropped images only as bounded inline image data", () => {
+  it("stores images as bounded inline data, or as https addresses for imported documents", () => {
     const png = "data:image/png;base64,iVBORw0KGgo=";
     expect(validImageData("")).toBe(true);
     expect(validImageData(png)).toBe(true);
-    expect(validImageData("https://example.com/a.png")).toBe(false);
+    // Documents imported as sites (src/lib/doc) may point at their own hosted images.
+    expect(validImageData("https://example.com/a.png")).toBe(true);
+    expect(validImageData("http://example.com/a.png")).toBe(false);
+    expect(validImageData('https://example.com/a.png" onerror="x')).toBe(false);
+    expect(validImageData(`https://example.com/${"a".repeat(2100)}`)).toBe(false);
     expect(validImageData("data:text/html;base64,PGI+")).toBe(false);
     expect(validImageData(`data:image/png;base64,${"A".repeat(3_000_000)}`)).toBe(false);
     expect(validHeroConfig({ ...defaultHero(), image: png, imageFit: "contain" })).toBe(true);

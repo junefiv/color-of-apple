@@ -1,0 +1,29 @@
+import { rawUrl } from "@/lib/doc/raw-url";
+
+export const runtime = "nodejs";
+
+const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+
+// Fetches one Markdown document by address so a site can sync from it later: a raw GitHub file,
+// a GitHub page (turned into its raw form), a gist, HackMD/HedgeDoc, or any https .md link.
+const MAX = 2_000_000;
+
+export async function POST(request: Request) {
+  let body: { url?: unknown };
+  try { body = await request.json(); } catch { return json({ error: "invalid_request" }, 400); }
+  const url = typeof body.url === "string" ? rawUrl(body.url.slice(0, 1000)) : null;
+  if (!url) return json({ error: "invalid_url" }, 400);
+  try {
+    const res = await fetch(url, { cache: "no-store", redirect: "follow", headers: { Accept: "text/markdown, text/plain;q=0.9, */*;q=0.1" } });
+    // A redirect may not land on a private address either.
+    if (res.url && rawUrl(res.url) === null) return json({ error: "invalid_url" }, 400);
+    if (!res.ok) return json({ error: res.status === 404 ? "not_found" : "fetch_failed" }, 502);
+    const type = res.headers.get("content-type") ?? "";
+    if (/text\/html/.test(type) && !/\.(md|markdown)$/i.test(url.pathname)) return json({ error: "not_markdown" }, 415);
+    const text = await res.text();
+    if (text.length > MAX) return json({ error: "too_large" }, 413);
+    return json({ text, url: url.href });
+  } catch {
+    return json({ error: "fetch_failed" }, 502);
+  }
+}

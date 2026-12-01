@@ -34,7 +34,15 @@ export type LayoutKind = "section" | "frame" | "header" | "hero" | "cards" | "ct
 export type LayoutNode = { id: string; name: string; kind: LayoutKind; desktop: LayoutStyle; mobile: Partial<LayoutStyle>; children: LayoutNode[]; bleed?: boolean;
   header?: HeaderConfig; hero?: HeroConfig; cards?: CardsConfig; cta?: CtaConfig; footer?: FooterConfig; floating?: FloatingConfig;
   // Settings of a schema-described block (src/lib/blocks.ts), keyed by its spec's fields.
-  block?: Config };
+  block?: Config;
+  // Where an imported section came from (src/lib/doc): the section id in the source document and,
+  // when the person picked another shape for it, that kind, so a sync keeps their choice.
+  src?: { id: string; kind?: string };
+  // Links on parts of the layer: the part key a click edits (data-edit, e.g. "primary", "items:2",
+  // "menu:0") → a site path ("/about"), an anchor ("#faq") or a web address. Applied on export.
+  links?: Record<string, string>;
+  // The in-page anchor menus scroll to (exported as the section's id).
+  anchor?: string };
 // Component frames render their own content and sit at page level; they never take children.
 export const componentKinds = ["header", "hero", "cards", "cta", "footer", "floating"] as const;
 export const isComponentKind = (kind: LayoutKind) => (componentKinds as readonly string[]).includes(kind) || (BLOCK_KINDS as readonly string[]).includes(kind);
@@ -170,6 +178,15 @@ export function moveLayoutNode(nodes: LayoutNode[], source: string, parent: stri
   const index = before ? siblings.findIndex(n => n.id === before) : siblings.length;
   return insertLayoutNode(stripped, node, parent, index < 0 ? siblings.length : index);
 }
+const LINK_KEY = /^[\w-]+(:\d+)?(:[\w-]+)?$/;
+export const validHref = (v: unknown) => typeof v === "string" && v.length <= 600 && /^(\/|#|https?:\/\/|mailto:|tel:)/.test(v) && !/^\s*javascript:/i.test(v);
+export const validAnchor = (v: unknown) => typeof v === "string" && /^[\p{L}\p{N}_-]{1,60}$/u.test(v);
+function validExtras(n: Record<string, unknown>): boolean {
+  const src = n.src as Record<string, unknown> | undefined, links = n.links as Record<string, unknown> | undefined;
+  return (src === undefined || (!!src && typeof src === "object" && typeof src.id === "string" && src.id.length <= 80 && (src.kind === undefined || typeof src.kind === "string")))
+    && (links === undefined || (!!links && typeof links === "object" && Object.keys(links).length <= 80 && Object.entries(links).every(([k, v]) => k.length <= 40 && LINK_KEY.test(k) && validHref(v))))
+    && (n.anchor === undefined || validAnchor(n.anchor));
+}
 export function validLayoutDocument(value: unknown): value is LayoutDocument {
   if (!value || typeof value !== "object") return false;
   const doc = value as LayoutDocument;
@@ -195,7 +212,7 @@ export function validLayoutDocument(value: unknown): value is LayoutDocument {
       const settings = componentKinds.every(kind => n[kind] === undefined || (n.kind === kind && (configs[kind][1] as (v: unknown) => boolean)(n[kind])));
       return typeof n.name === "string" && Object.keys(kindNames).includes(n.kind) && style(n.desktop, false) && style(n.mobile, true) && settings
         && (n.block === undefined || (!!specOf(n.kind) && validBlock(specOf(n.kind)!, n.block)))
-        && (n.bleed === undefined || typeof n.bleed === "boolean") && nodes(n.children, depth + 1);
+        && (n.bleed === undefined || typeof n.bleed === "boolean") && validExtras(n) && nodes(n.children, depth + 1);
     });
   }
   return doc.version === 1 && ["overlay", "expand"].includes(doc.menu) && (doc.page === undefined || validPage(doc.page)) && nodes(doc.nodes, 0);

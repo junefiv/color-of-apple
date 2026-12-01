@@ -28,6 +28,54 @@ export function cleanArtboard(viewport: Element): HTMLElement {
   return clone;
 }
 
+// Links set on layers (node.links) and in Markdown (data-href) become real anchors, and section
+// anchors become ids. The desktop and phone copies both sit in the exported page, so the phone copy
+// gets its own id prefix and its in-page links follow it. Site paths become relative to `path`, so
+// an exported folder of pages also opens straight from disk.
+type LinkNode = { id: string; kind: string; anchor?: string; links?: Record<string, string>; children: LinkNode[] };
+const findNode = (nodes: LinkNode[], id: string): LinkNode | undefined => { for (const n of nodes) { if (n.id === id) return n; const f = findNode(n.children, id); if (f) return f; } };
+function partOf(el: HTMLElement, key: string): HTMLElement | null {
+  const own = (list: Iterable<HTMLElement>) => [...list].filter(x => x.closest("[data-id]") === el);
+  const menu = key.match(/^menu:(\d+)$/);
+  if (menu) { const li = own(el.querySelectorAll<HTMLElement>(".hd-nav > li, .hd-snav > li"))[Number(menu[1])]; return (li?.firstElementChild as HTMLElement | null) ?? li ?? null; }
+  if (key.includes(":") && key.split(":").length > 2) return null;
+  const direct = own(el.querySelectorAll<HTMLElement>(`[data-edit="${key}"]`))[0];
+  if (direct) return direct;
+  if (key === "primary" || key === "secondary") { const box = own(el.querySelectorAll<HTMLElement>('[data-edit="buttons"]'))[0]; return (box?.children[key === "primary" ? 0 : 1] as HTMLElement | undefined) ?? null; }
+  return null;
+}
+export function applyLinks(root: HTMLElement, nodes: LinkNode[], resolve: (href: string) => string, idPrefix = "") {
+  const doc = root.ownerDocument;
+  const fix = (href: string) => href.startsWith("#") ? `#${idPrefix}${href.slice(1)}` : resolve(href);
+  const wrap = (target: Element, href: string) => {
+    if (target.closest("a")) return;
+    const a = doc.createElement("a");
+    a.href = fix(href); a.className = "coa-link";
+    if (/^https?:/.test(href)) { a.target = "_blank"; a.rel = "noopener"; }
+    target.parentNode?.insertBefore(a, target); a.appendChild(target);
+  };
+  for (const el of root.querySelectorAll<HTMLElement>("[data-id]")) {
+    const node = findNode(nodes, el.dataset.id ?? "");
+    if (!node) continue;
+    if (node.anchor) el.id = `${idPrefix}${node.anchor}`;
+    for (const [key, href] of Object.entries(node.links ?? {})) {
+      const part = partOf(el, key);
+      if (!part) continue;
+      wrap(part.querySelector(".bk-btn, .bk-link, .dk-callout-cta, .hd-cta, .bk-play") ?? part, href);
+    }
+  }
+  for (const span of root.querySelectorAll<HTMLElement>(".mdv-a[data-href]")) {
+    const a = doc.createElement("a");
+    const href = span.dataset.href ?? "";
+    if (!/^(\/|#|https?:|mailto:|tel:)/.test(href)) { span.removeAttribute("data-href"); continue; }
+    a.href = fix(href); a.className = span.className;
+    if (/^https?:/.test(href)) { a.target = "_blank"; a.rel = "noopener"; }
+    a.append(...span.childNodes); span.replaceWith(a);
+  }
+  // Headings inside Markdown carry ids for the table of contents; the phone copy prefixes them too.
+  if (idPrefix) for (const h of root.querySelectorAll<HTMLElement>(".mdv [id]")) h.id = `${idPrefix}${h.id}`;
+}
+
 // The exported page keeps the builder's two scope classes so rules written under them still apply.
 export const SCOPE_CLASSES = ["matchu-preview", "layout-builder"];
 export function usedClasses(roots: Element[]): Set<string> {
@@ -82,17 +130,18 @@ const DATA_IMAGE = /data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/g;
 
 // Everything the server needs to build an export: markup per device with top-level layers marked,
 // the CSS that markup uses, the palette tokens, and each image once (referenced as coa-image:N).
-export function captureExport({ stage, platform, doc, title }: { stage: HTMLElement; platform: "web" | "app"; doc: { nodes: { id: string; kind: string }[] }; title: string }) {
+export function captureExport({ stage, platform, doc, title, resolve = href => href }: { stage: HTMLElement; platform: "web" | "app"; doc: { nodes: LinkNode[] }; title: string; resolve?: (href: string) => string }) {
   const read = (device: "desktop" | "mobile") => stage.querySelector(`.lb-viewport[data-device=${device}]`);
   const mobileView = read("mobile"), desktopView = platform === "web" ? read("desktop") : null;
   if (!mobileView) return null;
   const names = sectionNames(doc.nodes);
-  const prepare = (view: Element) => {
+  const prepare = (view: Element, prefix: string) => {
     const el = cleanArtboard(view);
+    applyLinks(el, doc.nodes, resolve, prefix);
     el.querySelectorAll<HTMLElement>("[data-id]").forEach(node => { const name = names.get(node.dataset.id ?? ""); if (name) node.dataset.coaSection = name; });
     return el;
   };
-  const mobileEl = prepare(mobileView), desktopEl = desktopView ? prepare(desktopView) : null;
+  const mobileEl = prepare(mobileView, desktopView ? "m-" : ""), desktopEl = desktopView ? prepare(desktopView, "") : null;
   const theme = stage.closest<HTMLElement>(".matchu-preview");
   const tokens: Record<string, string> = {};
   if (theme) for (let i = 0; i < theme.style.length; i++) { const key = theme.style[i]; if (key.startsWith("--")) tokens[key] = theme.style.getPropertyValue(key).trim(); }

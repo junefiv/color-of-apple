@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Dices, SquarePlus, X } from "lucide-react";
+import { BookOpenText, Dices, SquarePlus, X } from "lucide-react";
 import { recipesFor, type RecipePlatform } from "@/lib/page-recipes";
 
 // Shown over the stage when a page is new (and from the toolbar afterwards): three ways to start,
 // so nobody has to face an empty page and the whole component list first.
-export function StartSheet({ platform, replacing, brand, onSurprise, onRecipe, onClose }: {
-  platform: RecipePlatform; replacing: boolean; brand: string; onSurprise: (brand: string) => void; onRecipe: (key: string, brand: string) => void; onClose: () => void;
+export function StartSheet({ platform, replacing, brand, onSurprise, onRecipe, onDocs, onClose }: {
+  platform: RecipePlatform; replacing: boolean; brand: string; onSurprise: (brand: string) => void; onRecipe: (key: string, brand: string) => void; onDocs?: () => void; onClose: () => void;
 }) {
   // Optional: the name goes onto the header and footer of whatever gets filled in.
   const [name, setName] = useState(brand);
@@ -30,6 +30,10 @@ export function StartSheet({ platform, replacing, brand, onSurprise, onRecipe, o
         <Dices size={22} aria-hidden />
         <span><b>자동 완성</b><small>구역 구성과 스타일을 자연스럽게 채우고, 메뉴도 들어간 구역에 맞춰 만들어요. ‘다른 안 보기’를 누를 때마다 달라져요.</small></span>
       </button>
+      {onDocs && <button type="button" className="lb-start-surprise lb-start-docs" onClick={onDocs}>
+        <BookOpenText size={22} aria-hidden />
+        <span><b>문서로 사이트 만들기</b><small>노션 링크, 마크다운 · 옵시디언 파일을 넣으면 첫 페이지와 하위 페이지, 메뉴까지 문서 구조대로 만들어요. 문서를 고치면 동기화로 바로 반영돼요.</small></span>
+      </button>}
       <h3>용도에 맞는 구성 고르기<small>누를 때마다 구역 구성과 순서, 스타일, 문구가 달라져요.</small></h3>
       {/* A purpose is one press; its place-type choices are a second, optional way in that brings copy written for that kind of place. */}
       <div className="lb-start-recipes">{recipesFor(platform).map(recipe => <div key={recipe.key} className="lb-start-recipe">

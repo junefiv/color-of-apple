@@ -8,6 +8,7 @@ import { surfaceVars, type SectionSurface } from "@/lib/section-surface";
 import { SectionHeading } from "./cards-frame";
 import { iconMap } from "./icons";
 import { MORE_BODIES } from "./block-frames-more";
+import { DOC_BODIES } from "./block-frames-doc";
 
 // Preview frames for the schema-described blocks (src/lib/blocks.ts). data-edit marks the key a click
 // should edit; data-image-drop="img:<path>" marks where a dropped image file is written.
@@ -38,7 +39,7 @@ function buttonVars(c: Config) {
 export function BlockFrame({ kind, config: c, mobile: m }: { kind: string; config: Config; mobile: boolean }) {
   const style = { ...surfaceVars("bk", S(c.surface) as SectionSurface || "surface", (S(c.accent) || "primary") as "primary"), "--bk-radius": `${N(c.radius)}px`, ...buttonVars(c) } as CSSProperties;
   const overlay = ["popup", "intro", "consent", "progress", "sheet", "toast", "buybar"].includes(kind);
-  const body = (BODIES[kind] ?? MORE_BODIES[kind])?.(c, m);
+  const body = (BODIES[kind] ?? MORE_BODIES[kind] ?? DOC_BODIES[kind])?.(c, m);
   return overlay ? <div className="bk-ov" data-kind={kind} data-mobile={m || undefined} style={style}>{body}</div>
     : <section className="bk" data-kind={kind} data-mobile={m || undefined} style={style}>{body}</section>;
 }

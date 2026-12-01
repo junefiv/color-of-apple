@@ -29,7 +29,7 @@ describe("page components", () => {
     expect(validCardsConfig({ ...defaultCards(), items: [] })).toBe(false);
     expect(validCardsConfig({ ...defaultCards(), columns: 7 })).toBe(false);
     expect(validFooterConfig({ ...defaultFooter(), legal: Array(9).fill("링크") })).toBe(false);
-    expect(validCtaConfig({ ...defaultCta(), image: "https://example.com/a.png" })).toBe(false);
+    expect(validCtaConfig({ ...defaultCta(), image: "javascript:alert(1)" })).toBe(false);
     expect(validFloatingConfig({ ...defaultFloating(), mobileKind: "drawer" })).toBe(false);
   });
   it("stores each component's settings only on its own kind", () => {

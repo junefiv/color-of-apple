@@ -1,0 +1,142 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { FileArchive, FileText, Link2, Loader2, Palette, Sparkles, X } from "lucide-react";
+import { IMPORT_ERRORS, importFiles, importNotion, importText, importUrl, refine, siteFrom, type Imported } from "@/lib/doc/client";
+import type { SiteDocument } from "@/lib/site";
+
+// "문서로 사이트 만들기": a Notion page, a folder or zip of Markdown (Obsidian, GitHub, Notion's own
+// export), a Markdown address, or pasted text becomes a whole site — home, sub-pages, menus —
+// painted in the palette already picked. Rules lay it out; the optional AI pass refines the picks.
+type Tab = "notion" | "files" | "url" | "paste";
+const TABS: { key: Tab; label: string; icon: typeof FileText }[] = [
+  { key: "notion", label: "노션 링크", icon: Link2 }, { key: "files", label: "파일 · zip", icon: FileArchive },
+  { key: "url", label: "문서 주소", icon: Link2 }, { key: "paste", label: "붙여넣기", icon: FileText },
+];
+const SAMPLE = `# 모퉁이 꽃집
+
+동네 골목의 작은 꽃집이에요. 계절 꽃으로 매일 아침 다발을 만들어요.
+
+[예약 문의](mailto:hello@example.com)
+
+## 이런 꽃을 만들어요
+
+### 💐 꽃다발
+기념일과 선물용 꽃다발.
+
+### 🌿 정기 구독
+2주마다 집으로 계절 꽃을 보내요.
+
+### 🎁 행사 장식
+작은 모임과 결혼식 장식.
+
+## 자주 묻는 질문
+
+> [!faq]- 당일 주문도 되나요?
+> 오후 2시 전 주문은 당일에 만들어요.
+
+> [!faq]- 배송도 하나요?
+> 서울 전 지역에 배송해요.
+
+## 오시는 길
+
+주소: 서울특별시 마포구 와우산로 00
+전화: 02-000-0000
+영업시간: 매일 10:00 – 20:00
+`;
+
+export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImported, syncKind, onClose }: {
+  signedIn: boolean; getToken: () => Promise<string | null>; replacing: boolean; onDone: (site: SiteDocument, note: string) => void; onClose: () => void;
+  // Sync mode: the document is read again here (files and pasted text cannot be re-read by themselves) and handed back for merging.
+  onImported?: (imported: Imported, ai: boolean) => Promise<void>; syncKind?: "zip" | "markdown";
+}) {
+  const [tab, setTab] = useState<Tab>(syncKind === "markdown" ? "paste" : syncKind === "zip" ? "files" : "notion");
+  const [notionUrl, setNotionUrl] = useState("");
+  const [token, setToken] = useState("");
+  const [url, setUrl] = useState("");
+  const [text, setText] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [ai, setAi] = useState(signedIn);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [busy, onClose]);
+  useEffect(() => { folder.current?.setAttribute("webkitdirectory", ""); }, []);
+
+  const ready = tab === "notion" ? !!notionUrl.trim() && !!token.trim() : tab === "files" ? files.length > 0 : tab === "url" ? !!url.trim() : !!text.trim();
+  async function run() {
+    setError(""); setBusy("문서를 읽는 중이에요…");
+    try {
+      const imported: Imported = tab === "notion" ? await importNotion(notionUrl, token) : tab === "files" ? await importFiles(files) : tab === "url" ? await importUrl(url) : importText(text);
+      if (onImported) { setBusy("문서와 맞춰 보는 중이에요…"); await onImported(imported, ai); return; }
+      const pages = Object.keys(imported.source.pages).length;
+      let options = {}, description = "", aiNote = "";
+      if (ai) {
+        setBusy(`페이지 ${pages}개를 배치하고 AI로 다듬는 중이에요…`);
+        const refined = await refine(imported.source, await getToken());
+        options = refined.options; description = refined.description;
+        aiNote = refined.ai === "used" ? " · AI로 다듬었어요" : refined.ai === "ai_unavailable" ? " · AI 정리는 지금 꺼져 있어 규칙으로만 배치했어요" : refined.ai === "sign_in_required" ? " · 로그인하면 AI로 다듬을 수 있어요" : " · AI 정리는 건너뛰고 규칙으로 배치했어요";
+      } else setBusy(`페이지 ${pages}개를 배치하는 중이에요…`);
+      const site = siteFrom(imported, options);
+      onDone(description ? { ...site, description } : site, `‘${site.name}’ 사이트를 만들었어요 · 페이지 ${site.pages.length}개${aiNote}`);
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      setError(IMPORT_ERRORS[code] ?? "문서를 읽지 못했어요. 파일이나 주소를 확인해 주세요.");
+    } finally { setBusy(""); }
+  }
+
+  return <div className="lb-start-sheet" role="dialog" aria-label="문서로 사이트 만들기" onClick={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <div className="lb-start-card dk-import">
+      <div className="lb-start-head">
+        <h2>{onImported ? "문서 다시 올리기" : "문서로 사이트 만들기"}</h2>
+        <p>{onImported ? "고친 문서를 다시 올리면 바뀐 내용만 사이트에 반영해요. 직접 바꾼 디자인과 고른 모양은 그대로예요." : <>노션 · 옵시디언 · 깃허브 같은 마크다운 문서를 웹사이트로 바꿔요. 첫 페이지와 하위 페이지, 메뉴까지 문서 구조 그대로 만들어요.{replacing ? " 지금 만들던 사이트는 새 사이트로 바뀌어요." : ""}</>}</p>
+        <button type="button" aria-label="닫기" disabled={!!busy} onClick={onClose}><X size={15} /></button>
+      </div>
+      <div className="dk-import-tabs" role="tablist">{TABS.filter(t => !syncKind || (syncKind === "zip" ? t.key === "files" : t.key === "paste" || t.key === "files")).map(t => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); setError(""); }}><t.icon size={14} />{t.label}</button>)}</div>
+      {tab === "notion" && <div className="dk-import-pane">
+        <label className="lb-start-name"><span>노션 페이지 주소</span><input type="url" value={notionUrl} placeholder="https://www.notion.so/…" onChange={e => setNotionUrl(e.target.value)} /></label>
+        <label className="lb-start-name"><span>통합 토큰 <small>(내부 통합 시크릿)</small></span><input type="password" value={token} autoComplete="off" placeholder="ntn_… 또는 secret_…" onChange={e => setToken(e.target.value)} />
+          <small>이 브라우저에만 저장돼 다시 동기화할 때 써요. 우리 서버는 노션에 읽기 요청을 보낼 때만 거쳐 가고 보관하지 않아요.</small></label>
+        <ol className="dk-import-steps">
+          <li>notion.so/profile/integrations 에서 <b>새 통합</b>을 만들고 시크릿을 복사해요.</li>
+          <li>사이트로 만들 노션 페이지에서 <b>⋯ → 연결 → 방금 만든 통합</b>을 추가해요. 하위 페이지도 함께 연결돼요.</li>
+          <li>페이지 주소와 시크릿을 넣고 만들기를 눌러요.</li>
+        </ol>
+        <p className="dk-import-alt">토큰이 부담스러우면 노션에서 <b>⋯ → 내보내기 → Markdown &amp; CSV</b>로 받은 zip을 ‘파일 · zip’에 올려도 돼요.</p>
+      </div>}
+      {tab === "files" && <div className="dk-import-pane">
+        <div className="dk-import-drop" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); setFiles(Array.from(e.dataTransfer.files)); }}>
+          <FileArchive size={26} strokeWidth={1.4} />
+          <b>{files.length ? files.length === 1 ? files[0].name : `파일 ${files.length}개` : ".md 파일이나 zip을 여기에 끌어다 놓으세요"}</b>
+          <small>노션 ‘Markdown &amp; CSV’ 내보내기 · 옵시디언 볼트 · 깃허브 docs 폴더 · .md 여러 개</small>
+          <div className="dk-import-pick"><button type="button" onClick={() => picker.current?.click()}>파일 고르기</button><button type="button" onClick={() => folder.current?.click()}>폴더 고르기</button></div>
+          <input ref={picker} type="file" hidden multiple accept=".md,.markdown,.mdx,.txt,.zip,.csv,image/*" onChange={e => setFiles(Array.from(e.target.files ?? []))} />
+          <input ref={folder} type="file" hidden multiple onChange={e => setFiles(Array.from(e.target.files ?? []))} />
+        </div>
+        <p className="dk-import-alt">폴더가 페이지 구조가 돼요. <code>index.md</code>나 <code>README.md</code>가 첫 페이지, 같은 폴더의 다른 문서는 하위 페이지예요. 파일 이름 앞 숫자(<code>01-</code>)로 순서를 정할 수 있어요.</p>
+      </div>}
+      {tab === "url" && <div className="dk-import-pane">
+        <label className="lb-start-name"><span>마크다운 문서 주소</span><input type="url" value={url} placeholder="https://github.com/…/README.md" onChange={e => setUrl(e.target.value)} />
+          <small>깃허브 파일 · gist · HackMD 주소를 그대로 넣어도 원문을 찾아 읽어요. 주소를 기억해 두었다가 ‘동기화’를 누르면 다시 읽어요.</small></label>
+      </div>}
+      {tab === "paste" && <div className="dk-import-pane">
+        <label className="lb-start-name"><span>마크다운</span><textarea rows={12} value={text} placeholder={"# 제목\n\n소개 문장\n\n## 섹션\n\n### 항목"} onChange={e => setText(e.target.value)} /></label>
+        <button type="button" className="dk-import-sample" onClick={() => setText(SAMPLE)}>예시 문서 넣어 보기</button>
+      </div>}
+      <div className="dk-import-foot">
+        <p className="dk-import-palette"><Palette size={14} />색은 지금 고른 팔레트로 칠해져요. 만든 뒤에 팔레트를 바꾸면 사이트 전체가 함께 바뀌어요.</p>
+        <label className="lb-check"><input type="checkbox" checked={ai} disabled={!signedIn} onChange={e => setAi(e.target.checked)} /><Sparkles size={13} />AI로 배치 다듬기{!signedIn && <small> · 로그인 후 쓸 수 있어요</small>}</label>
+        {error && <p className="dk-import-error" role="alert">{error}</p>}
+        <button type="button" className="lb-start-surprise dk-import-go" disabled={!ready || !!busy} onClick={run}>
+          {busy ? <Loader2 size={20} className="dk-spin" aria-hidden /> : <Sparkles size={20} aria-hidden />}
+          <span><b>{busy || (onImported ? "동기화하기" : "사이트 만들기")}</b>{!busy && <small>문서의 제목·목록·표·토글·이미지를 보고 알맞은 구역으로 배치해요.</small>}</span>
+        </button>
+      </div>
+    </div>
+  </div>;
+}

@@ -27,7 +27,7 @@ describe("schema blocks", () => {
     const split = specOf("split")!, popup = specOf("popup")!, form = specOf("form")!;
     expect(validBlock(split, { ...split.defaults(), ratio: "5:1" })).toBe(false);
     expect(validBlock(popup, { ...popup.defaults(), title: "가".repeat(61) })).toBe(false);
-    expect(validBlock(popup, { ...popup.defaults(), image: "https://example.com/a.png" })).toBe(false);
+    expect(validBlock(popup, { ...popup.defaults(), image: "http://example.com/a.png" })).toBe(false);
     expect(validBlock(form, { ...form.defaults(), fields: Array.from({ length: 13 }, () => form.defaults().fields as never) })).toBe(false);
     expect(validBlock(split, { ...split.defaults(), rows: [{ title: 3 }] })).toBe(false);
   });

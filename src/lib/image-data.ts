@@ -2,8 +2,9 @@
 // the exported JSON), so they are downscaled first and capped in size.
 export const maxImageDataLength = 3_000_000;
 
+// Imported documents (src/lib/doc) may point at images on the web instead of carrying them inline.
 export function validImageData(value: unknown): boolean {
-  return value === "" || (typeof value === "string" && value.length <= maxImageDataLength && /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/.test(value));
+  return value === "" || (typeof value === "string" && ((value.length <= maxImageDataLength && /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/.test(value)) || (value.length <= 2048 && /^https:\/\/[^\s"'<>]+$/.test(value))));
 }
 
 // Re-encodes to WebP (keeps transparency for logos) no wider or taller than `max` px.
