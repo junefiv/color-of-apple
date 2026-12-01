@@ -23,7 +23,7 @@ describe("share payload", () => {
 
     const decoded = decodeShare(encoded);
     expect(decoded?.input).toEqual(DEFAULT_INPUT);
-    expect(decoded?.selectedPaletteId).toBe("analog");
+    expect(decoded?.selectedPaletteId).toBe("soft-harmony");
     expect(decoded?.overrides).toEqual({
       "primary.default": "#336699",
       "primary.onPrimary": "#FFFFFF",

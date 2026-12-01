@@ -142,7 +142,7 @@ const onboarding: BlockSpec = { kind: "onboarding", name: "온보딩", group: "�
     { part: "buttons", title: "버튼", fields: [t("primary", "다음 버튼", 20), t("last", "마지막 버튼", 20), t("skip", "건너뛰기", 12, { placeholder: "비우면 숨김" })] },
     style()],
   defaults: () => ({ items: repeat(3, i => ({ title: pick(["필요한 것만 쏙", "가까운 매장에서 바로", "혜택은 놓치지 않게"], i), body: pick(["관심사에 맞춘 추천을 받아보세요.", "주문하고 30분 안에 픽업해요.", "알림을 켜면 쿠폰을 먼저 보내 드려요."], i), image: "" })), current: 1, primary: "다음", last: "시작하기", skip: "건너뛰기", surface: "surface", accent: "primary" }),
-  presets: [P("light", "밝은 온보딩", "그림 + 점 + 다음", { surface: "surface" }), P("brand", "브랜드 컬러", "Primary 배경", { surface: "primary" })],
+  presets: [P("light", "밝은 온보딩", "그림 + 점 + 다음", { surface: "surface" }), P("brand", "브랜드 컬러", "메인 컬러 배경", { surface: "primary" })],
 };
 
 const auth: BlockSpec = { kind: "auth", name: "로그인 · 회원가입", group: "앱 패턴", note: "아이디 · 비밀번호 · 간편 로그인", place: "flow",

@@ -14,9 +14,9 @@ const heightOptions = <><option value="screen">화면 가득</option><option val
 const sections: Record<string, string> = { frame: "layout", media: "layout", eyebrow: "copy", title: "copy", body: "copy", primary: "button", secondary: "button", nav: "slides", card: "slides", ticker: "slides" };
 const buttonColors: { value: HeroButtonColor; label: string; swatch: string }[] = [
   { value: "auto", label: "자동", swatch: "linear-gradient(135deg,#fff 50%,#1d1d22 50%)" },
-  { value: "primary", label: "Primary", swatch: "var(--color-primary-default)" },
-  { value: "secondary", label: "Secondary", swatch: "var(--color-secondary-default)" },
-  { value: "accent", label: "Accent", swatch: "var(--color-accent-default)" },
+  { value: "primary", label: "메인", swatch: "var(--color-primary-default)" },
+  { value: "secondary", label: "베이스", swatch: "var(--color-secondary-default)" },
+  { value: "accent", label: "포인트", swatch: "var(--color-accent-default)" },
   { value: "light", label: "흰색", swatch: "var(--color-surface-default,#fff)" },
   { value: "dark", label: "다크", swatch: "var(--color-surface-inverse,#1d1d22)" },
 ];

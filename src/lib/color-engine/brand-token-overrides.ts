@@ -56,7 +56,7 @@ export function deriveBrandTokenOverrides(
   }
 
   if (tokens.action) {
-    const brand = generateBrandPalette(parseToOklch(value), "near-harmony");
+    const brand = generateBrandPalette(parseToOklch(value), "soft-harmony");
     const mode = parseToOklch(canvas).l > 0.5 ? "light" : "dark";
     const action = actionTokens(value, brand.character, neutralScale(brand.character), [canvas, tokens.surface.default, tokens.surface.raised], mode);
     Object.assign(patch, {

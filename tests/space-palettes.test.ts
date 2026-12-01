@@ -3,7 +3,7 @@ import { contrastRatio, parseToOklch } from "@/lib/color-engine/color-utils";
 import { extractSpacePalettes, paletteRoles } from "@/lib/space-palettes";
 
 describe("extractSpacePalettes", () => {
-  it("returns seven strategy palettes with four chips plus paper and ink", () => {
+  it("returns seven palettes with four chips plus paper and ink, the picked color in each", () => {
     const palettes = extractSpacePalettes("#2d2dca");
     expect(palettes).toHaveLength(7);
 
@@ -11,8 +11,10 @@ describe("extractSpacePalettes", () => {
       expect(palette.colors).toHaveLength(4);
       expect(palette.background).toMatch(/^#[0-9a-f]{6}$/);
       expect(palette.text).toMatch(/^#[0-9a-f]{6}$/);
-      expect(palette.colors[0]).toBe("#2d2dca");
+      // colors are [메인, 베이스, 포인트, background]; the picked color sits in its role.
+      expect(palette.colors.slice(0, 3)).toContain("#2d2dca");
     }
+    expect(palettes[0].colors[0]).toBe("#2d2dca");
   });
 
   it("is deterministic for the same hex", () => {

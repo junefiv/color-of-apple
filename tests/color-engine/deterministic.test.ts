@@ -22,7 +22,7 @@ describe("generateColorSystem", () => {
 
   it("emits light and dark semantic tokens and a version", () => {
     const result = generateColorSystem(DEFAULT_INPUT);
-    expect(result.meta.engineVersion).toBe("2.1.0");
+    expect(result.meta.engineVersion).toBe("2.2.0");
     expect(result.semantic.light.primary.default).toMatch(/^#/);
     expect(result.semantic.dark.background.canvas).toMatch(/^#/);
     expect(result.semantic.light.background.canvas).not.toBe(
@@ -43,8 +43,9 @@ describe("generateColorSystem", () => {
   });
 
   it("changes supporting tokens when the selected palette changes", () => {
-    const polar = generateColorSystem({ ...DEFAULT_INPUT, hex: "#2d2dca" }, "balance");
-    const sage = generateColorSystem({ ...DEFAULT_INPUT, hex: "#2d2dca" }, "natural");
+    // Both keep #2d2dca as 메인 (primary); their 베이스 and 포인트 differ.
+    const polar = generateColorSystem({ ...DEFAULT_INPUT, hex: "#2d2dca" }, "soft-harmony");
+    const sage = generateColorSystem({ ...DEFAULT_INPUT, hex: "#2d2dca" }, "dark-neon");
     expect(polar.semantic.light.primary.default).toBe("#2d2dca");
     expect(sage.semantic.light.primary.default).toBe("#2d2dca");
     expect(polar.semantic.light.secondary.default).not.toBe(

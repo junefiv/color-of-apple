@@ -25,7 +25,7 @@ export function FloatingSettings({ config, onChange, focus }: { config: Floating
         <label className="lb-field">모바일<select value={config.mobileKind} onChange={e => set({ mobileKind: e.target.value as FloatingConfig["mobileKind"] })}>{kindOptions}<option value="hidden">숨김</option></select></label></div>
       <Segment label="가로 위치" value={config.side} options={[["right", "오른쪽"], ["left", "왼쪽"]]} onChange={side => set({ side })} />
       <Segment label="세로 위치" value={config.vertical} options={[["bottom", "아래"], ["center", "가운데"]]} onChange={vertical => set({ vertical })} />
-      <Segment label="색" value={config.surface} options={[["primary", "Primary"], ["surface", "흰색"], ["inverse", "다크"]]} onChange={surface => set({ surface })} />
+      <Segment label="색" value={config.surface} options={[["primary", "메인"], ["surface", "흰색"], ["inverse", "다크"]]} onChange={surface => set({ surface })} />
       <Segment label="모서리" value={config.shape} options={[["circle", "원"], ["rounded", "둥근 사각"], ["pill", "알약"]]} onChange={shape => set({ shape })} /></section>
     <section data-part="label"><strong>문구</strong>
       <label className="lb-field">버튼 문구<input data-field="label" value={config.label} maxLength={30} onChange={e => set({ label: e.target.value })} /></label>

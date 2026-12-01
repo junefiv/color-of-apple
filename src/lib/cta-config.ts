@@ -33,7 +33,7 @@ export function defaultCta(): CtaConfig {
 
 export type CtaPreset = { key: string; name: string; note: string; config: Partial<CtaConfig> };
 export const ctaPresets: CtaPreset[] = [
-  { key: "band", name: "컬러 밴드", note: "Primary 배경 · 가운데 카피 · 버튼", config: { layout: "center", surface: "primary", image: "", countdown: false, boxed: false } },
+  { key: "band", name: "컬러 밴드", note: "메인 컬러 배경 · 가운데 카피 · 버튼", config: { layout: "center", surface: "primary", image: "", countdown: false, boxed: false } },
   { key: "banner", name: "배너 띠", note: "한 줄 · 왼쪽 글 · 오른쪽 버튼", config: { layout: "inline", surface: "subtle", countdown: false, boxed: false } },
   { key: "boxed", name: "둥근 카드", note: "컨테이너 안 둥근 박스", config: { layout: "inline", surface: "inverse", countdown: false, boxed: true } },
   { key: "image", name: "이미지 배경", note: "사진 위 어둡게 · 큰 카피", config: { layout: "center", surface: "inverse", countdown: false, boxed: false } },

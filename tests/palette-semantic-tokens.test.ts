@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_INPUT, generateColorSystem } from "@/lib/color-engine";
 import { contrastRatio, derivePaletteTokens, paletteTokensToCssVariables } from "@/lib/palette-semantic-tokens";
-import { generatePaletteTokens } from "@/lib/palette";
+import { generatePalette, generatePaletteTokens } from "@/lib/palette";
 
 describe("derivePaletteTokens", () => {
   it("orders border strength from subtle to strong", () => {
@@ -31,15 +31,17 @@ describe("derivePaletteTokens", () => {
 
   it("changes derived tokens when the concept changes but primary stays the same", () => {
     const hex = "#f15c5c";
-    const balance = generatePaletteTokens(hex, "balance");
-    const natural = generatePaletteTokens(hex, "natural");
-    const editorial = generatePaletteTokens(hex, "editorial");
+    // Both keep the picked color as 메인, so primary matches while everything derived differs.
+    const soft = generatePaletteTokens(hex, "soft-harmony");
+    const neon = generatePaletteTokens(hex, "dark-neon");
+    const paper = generatePaletteTokens(hex, "paper-ink");
 
-    expect(balance.core.primary).toBe(natural.core.primary);
-    expect(balance.system.character).not.toEqual(natural.system.character);
-    expect(balance.status.success).not.toBe(natural.status.success);
-    expect(balance.core.primarySubtle).not.toBe(editorial.core.primarySubtle);
-    expect(balance.system.primitives.secondary).not.toEqual(natural.system.primitives.secondary);
-    expect(balance.system.analysis.color).toEqual(natural.system.analysis.color);
+    expect(generatePalette(hex, "dark-neon").inputRole).toBe("main");
+    expect(soft.core.primary).toBe(neon.core.primary);
+    expect(soft.system.character).not.toEqual(neon.system.character);
+    expect(soft.status.success).not.toBe(neon.status.success);
+    expect(soft.core.primarySubtle).not.toBe(paper.core.primarySubtle);
+    expect(soft.system.primitives.secondary).not.toEqual(neon.system.primitives.secondary);
+    expect(soft.system.analysis.color).toEqual(neon.system.analysis.color);
   });
 });

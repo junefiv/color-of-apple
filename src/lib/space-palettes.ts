@@ -10,6 +10,7 @@ import {
   resolvePaletteId,
   type PaletteConceptId,
   type PaletteTokens,
+  type SurferRole,
 } from "@/lib/palette";
 
 export { DEFAULT_PALETTE_ID, resolvePaletteId };
@@ -17,6 +18,9 @@ export type SpacePaletteId = PaletteConceptId;
 
 export type SpacePalette = {
   id: PaletteConceptId;
+  /** Where the picked color landed in this palette. */
+  inputRole: SurferRole;
+  /** [메인, 베이스, 포인트, background] */
   colors: [string, string, string, string];
   background: string;
   text: string;
@@ -56,9 +60,10 @@ function asChip(hex: string): PaletteChip {
   return { hex, color: parseToOklch(hex) };
 }
 
-function paletteFromTokens(id: PaletteConceptId, tokens: PaletteTokens, accessible: boolean): SpacePalette {
+function paletteFromTokens(id: PaletteConceptId, tokens: PaletteTokens, accessible: boolean, inputRole: SurferRole): SpacePalette {
   return {
     id,
+    inputRole,
     colors: [tokens.core.primary, tokens.core.secondary, tokens.core.accent, tokens.backgroundAndSurface.background],
     background: tokens.backgroundAndSurface.background,
     text: tokens.text.primary,
@@ -69,13 +74,13 @@ function paletteFromTokens(id: PaletteConceptId, tokens: PaletteTokens, accessib
 export function extractSpacePalettes(hex: string): SpacePalette[] {
   return PALETTE_CONCEPTS.map((concept) => {
     const generated = generatePalette(hex, concept.id);
-    return paletteFromTokens(generated.id, generated.tokens, generated.accessible);
+    return paletteFromTokens(generated.id, generated.tokens, generated.accessible, generated.inputRole);
   });
 }
 
 export function getSpacePalette(hex: string, id?: string) {
   const generated = generatePalette(hex, id);
-  return paletteFromTokens(generated.id, generated.tokens, generated.accessible);
+  return paletteFromTokens(generated.id, generated.tokens, generated.accessible, generated.inputRole);
 }
 
 export function generateSelectedPalette(hex: string, paletteId?: string) {
