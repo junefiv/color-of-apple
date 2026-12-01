@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { requireBillingUser } from "@/lib/billing/server/http";
 import { BillingError } from "@/lib/billing/server/config";
-import { REFINE_SYSTEM, RefineResult, type RefineRequest } from "@/lib/doc/refine";
+import { OPENROUTER_DEFAULT_MODEL, openRouterBody, readOpenRouterAnswer, REFINE_SYSTEM, RefineResult, type RefineRequest } from "@/lib/doc/refine";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -22,11 +22,30 @@ function validRequest(value: unknown): value is RefineRequest {
 export async function POST(request: Request) {
   try { await requireBillingUser(request); }
   catch (error) { return json({ error: error instanceof BillingError ? error.code : "sign_in_required" }, 401); }
-  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return json({ error: "ai_unavailable" }, 503);
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
+  if (!openRouterKey && !process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return json({ error: "ai_unavailable" }, 503);
   if (Number(request.headers.get("content-length") ?? 0) > 400_000) return json({ error: "too_large" }, 413);
   let body: unknown;
   try { body = await request.json(); } catch { return json({ error: "invalid_request" }, 400); }
   if (!validRequest(body)) return json({ error: "invalid_request" }, 400);
+
+  // OpenRouter when its key is set (OPENROUTER_MODEL picks the model), else Anthropic directly.
+  if (openRouterKey) {
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST", headers: { Authorization: `Bearer ${openRouterKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify(openRouterBody(process.env.OPENROUTER_MODEL || OPENROUTER_DEFAULT_MODEL, body.site, body.pages)),
+      });
+      if (res.status === 429) return json({ error: "ai_busy" }, 429);
+      if (res.status === 402) { console.error("Refine failed: OpenRouter credits"); return json({ error: "ai_unavailable" }, 503); }
+      if (!res.ok) { console.error(`Refine failed: OpenRouter ${res.status}`); return json({ error: "ai_failed" }, 502); }
+      const result = readOpenRouterAnswer(await res.json());
+      return result ? json({ result }) : json({ error: "ai_declined" }, 422);
+    } catch {
+      console.error("Refine failed: OpenRouter unreachable");
+      return json({ error: "ai_failed" }, 502);
+    }
+  }
 
   const client = new Anthropic();
   try {
