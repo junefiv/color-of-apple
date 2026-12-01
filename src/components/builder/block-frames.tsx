@@ -151,7 +151,7 @@ const BODIES: Record<string, (c: Config, m: boolean) => ReactNode> = {
 
   steps: c => <div className="bk-steps" data-variant={S(c.variant)} data-connector={c.connector || undefined}>
     <Head c={c} align={c.variant === "timeline" || c.variant === "years" ? "start" : "center"} />
-    <ol className="bk-steps-list" style={{ "--steps": L(c.items).length } as CSSProperties}>{L(c.items).map((item, i) => <li key={i} data-edit={`items:${i}`}>
+    <ol className="bk-steps-list" style={{ "--steps": Math.min(4, L(c.items).length) } as CSSProperties}>{L(c.items).map((item, i) => <li key={i} data-edit={`items:${i}`}>
       {Boolean(c.icons) && S(item.icon) && c.variant !== "years" && <i className="bk-step-icon" aria-hidden><Icon name={item.icon} /></i>}
       <span className="bk-step-label">{S(item.label)}</span><b>{S(item.title)}</b><p>{S(item.body)}</p></li>)}</ol>
   </div>,

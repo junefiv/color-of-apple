@@ -10,7 +10,7 @@ export type ListItem = { text: string; md: string; checked: boolean | null; chil
 export type DbRow = { ref: string; title: string; props: Record<string, string>; cover: string };
 
 export type DocBlock = { sid?: string } & (
-  | { type: "heading"; depth: 1 | 2 | 3 | 4 | 5 | 6; text: string }
+  | { type: "heading"; depth: 1 | 2 | 3 | 4 | 5 | 6; text: string; md?: string }
   | { type: "paragraph"; text: string; md: string; links: DocLink[] }
   | { type: "image"; src: string; alt: string }
   | { type: "list"; ordered: boolean; items: ListItem[] }
@@ -31,6 +31,8 @@ export type BlockOf<T extends DocBlock["type"]> = Extract<DocBlock, { type: T }>
 export type DocPage = {
   ref: string;
   title: string;
+  // The title with the writer's emphasis kept as **…** (see emphOf), when it had any.
+  titleEm?: string;
   icon: string;
   cover: string;
   // Frontmatter or Notion page properties; `layout`, `slug`, `nav`, `hidden`, `order` steer the build.
@@ -41,7 +43,8 @@ export type DocPage = {
 };
 
 export type SourceKind = "markdown" | "zip" | "notion" | "url" | "github";
-export type DocSource = { kind: SourceKind; label: string; root: string; pages: Record<string, DocPage> };
+// `homepage` is where the source lives (a GitHub repository), for a closing "see it there" button.
+export type DocSource = { kind: SourceKind; label: string; root: string; pages: Record<string, DocPage>; homepage?: string };
 
 export const plainOf = (blocks: DocBlock[]): string => blocks.map(b => {
   switch (b.type) {
@@ -58,6 +61,25 @@ export const plainOf = (blocks: DocBlock[]): string => blocks.map(b => {
 }).filter(Boolean).join("\n");
 
 // Short, stable ids: a section keeps its id across syncs as long as its heading and position stay.
+// Inline Markdown → plain text that keeps only emphasis, as **…** (bold and ==highlight==): the
+// words a document's writer stressed, which the site draws in 포인트. Links keep their text.
+export function emphOf(md: string): string {
+  // Escaped characters (\*, \_, …) are literal text: set aside first so no rule below reads them as marks.
+  const kept: string[] = [];
+  const hold = (ch: string) => `\u0000${kept.push(ch) - 1}\u0000`;
+  return md
+    .replace(/\\([*_`[\]\\=~])/g, (_, ch: string) => hold(ch))
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/==([^=]+)==/g, "**$1**")
+    .replace(/__([^_]+)__/g, "**$1**")
+    .replace(/(^|[^*])\*(?!\*)([^*]+)\*(?!\*)/g, "$1$2")
+    .replace(/~~|`/g, "")
+    .replace(/\*\*\s*\*\*/g, "")
+    .replace(/\u0000(\d+)\u0000/g, (_, i: string) => kept[Number(i)])
+    .replace(/\s+/g, " ").trim();
+}
+
 export function hashId(text: string): string {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }

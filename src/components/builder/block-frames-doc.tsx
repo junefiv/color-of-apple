@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Copy, Image as ImageIcon } from "lucide-reac
 import type { Config } from "@/lib/block-schema";
 import { SectionHeading } from "./cards-frame";
 import { MarkdownView, headingsOf } from "./markdown-view";
+import { Emph } from "./emphasis";
 
 // Preview frames for the document blocks (src/lib/blocks-doc.ts). Same conventions as the other
 // frames: data-edit names the key a click edits, data-image-drop the image slot.
@@ -21,6 +22,17 @@ function Cover({ src, wide }: { src: string; wide: boolean }) {
 const Photo = ({ src }: { src: string }) => <img src={src} alt="" draggable={false} />;
 
 export const DOC_BODIES: Record<string, (c: Config, m: boolean) => ReactNode> = {
+  brief: c => {
+    const points = L(c.points).filter(p => S(p.label));
+    return <div className="dk-brief" data-layout={S(c.layout)}>
+      <div className="dk-brief-head">{S(c.eyebrow) && <span className="sc-eyebrow" data-edit="eyebrow">{S(c.eyebrow)}</span>}<h2 data-edit="title"><Emph text={S(c.title)} /></h2></div>
+      <div className="dk-brief-body">
+        {S(c.desc) && <p data-edit="desc"><Emph text={S(c.desc)} /></p>}
+        {points.length > 0 && <ul data-edit="points">{points.map((p, i) => <li key={i} data-edit={`points:${i}`}><i aria-hidden /><span><Emph text={S(p.label)} /></span></li>)}</ul>}
+        {S(c.cta) && <span className="bk-btn bk-ghost dk-brief-cta" data-edit="cta">{S(c.cta)}<ChevronRight size={15} /></span>}
+      </div>
+    </div>;
+  },
   prose: (c, m) => <div className="dk-prose" data-width={S(c.width)} data-columns={!m && c.columns ? true : undefined}>
     {(S(c.title) || S(c.eyebrow)) && <SectionHeading eyebrow={S(c.eyebrow)} title={S(c.title)} desc={S(c.desc)} more={S(c.more)} align={c.align === "center" ? "center" : "start"} />}
     <div data-edit="md"><MarkdownView md={S(c.md)} lead={Boolean(c.lead)} /></div>
@@ -53,7 +65,7 @@ export const DOC_BODIES: Record<string, (c: Config, m: boolean) => ReactNode> = 
         : <nav className="dk-doc-nav" aria-label="페이지 목록" data-edit="nav"><ul>{nav.map((it, i) => <li key={i} data-depth={S(it.depth)} data-current={i === current || undefined} data-edit={`nav:${i}`}>{S(it.label)}</li>)}</ul></nav>)}
       <article className="dk-doc-main">
         {(S(c.cover) || Boolean(c.coverWide)) && <Cover src={S(c.cover)} wide={Boolean(c.coverWide)} />}
-        <header className="dk-doc-head">{S(c.eyebrow) && <small data-edit="eyebrow">{S(c.eyebrow)}</small>}<h1 data-edit="title">{S(c.title)}</h1>{S(c.desc) && <p data-edit="desc">{S(c.desc)}</p>}{S(c.meta) && <span className="dk-doc-meta" data-edit="meta">{S(c.meta)}</span>}</header>
+        <header className="dk-doc-head">{S(c.eyebrow) && <small data-edit="eyebrow">{S(c.eyebrow)}</small>}<h1 data-edit="title"><Emph text={S(c.title)} /></h1>{S(c.desc) && <p data-edit="desc">{S(c.desc)}</p>}{S(c.meta) && <span className="dk-doc-meta" data-edit="meta">{S(c.meta)}</span>}</header>
         <div data-edit="md"><MarkdownView md={md} /></div>
         {(S(c.prev) || S(c.next)) && <div className="dk-doc-pager">{S(c.prev) ? <span data-edit="prev"><small><ChevronLeft size={13} />이전</small>{S(c.prev)}</span> : <i />}{S(c.next) && <span data-edit="next" data-next><small>다음<ChevronRight size={13} /></small>{S(c.next)}</span>}</div>}
       </article>

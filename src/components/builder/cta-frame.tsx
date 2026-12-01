@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { Emph } from "./emphasis";
 import { csvText, ctaTexts, tx } from "@/lib/component-texts";
 import { ArrowRight, ChevronRight, Image as ImageIcon } from "lucide-react";
 import { surfaceVars } from "@/lib/section-surface";
@@ -15,8 +16,8 @@ export function CtaFrame({ config, mobile }: { config: CtaConfig; mobile: boolea
   const style = { ...vars, ...(onImage ? {} : { "--ct-accent": vars["--sc-cta"], "--ct-accent-on": vars["--sc-cta-on"] }), "--ct-radius": `${config.buttonRadius}px` } as CSSProperties;
   const copy = <div className="ct-copy">
     {config.eyebrow && <span className="ct-eyebrow" data-edit="eyebrow">{config.eyebrow}</span>}
-    <h2 data-edit="title">{config.title || "제목"}</h2>
-    {config.text && <p data-edit="text">{config.text}</p>}
+    <h2 data-edit="title"><Emph text={config.title || "제목"} /></h2>
+    {config.text && <p data-edit="text"><Emph text={config.text} /></p>}
     {config.countdown && <div className="ct-count" data-edit="countdown"><small>{config.countdownLabel}</small>{csvText(tx(config.texts, ctaTexts, "countValues")).map((n, i) => <span key={i}><b>{n}</b>{csvText(tx(config.texts, ctaTexts, "countUnits"))[i] ?? ""}</span>)}</div>}
   </div>;
   const actions = (config.primary || config.secondary) && <div className="ct-actions" data-edit="buttons">

@@ -42,7 +42,10 @@ export type LayoutNode = { id: string; name: string; kind: LayoutKind; desktop: 
   // "menu:0") → a site path ("/about"), an anchor ("#faq") or a web address. Applied on export.
   links?: Record<string, string>;
   // The in-page anchor menus scroll to (exported as the section's id).
-  anchor?: string };
+  anchor?: string;
+  // Detail behind a part (same keys as `links`): clicking it opens a modal with this Markdown, in
+  // the preview and in the exported site. Long or technical source text lives here, not on the page.
+  details?: Record<string, string> };
 // Component frames render their own content and sit at page level; they never take children.
 export const componentKinds = ["header", "hero", "cards", "cta", "footer", "floating"] as const;
 export const isComponentKind = (kind: LayoutKind) => (componentKinds as readonly string[]).includes(kind) || (BLOCK_KINDS as readonly string[]).includes(kind);
@@ -99,6 +102,8 @@ export function migrateLayoutDocument(doc: LayoutDocument): LayoutDocument {
     if (n.kind === "section" && n.name === "섹션") n = { ...n, name: kindNames.section };
     if (n.kind === "frame" && n.name === "빈 프레임") n = { ...n, name: kindNames.frame };
     const children = n.children.map(fix);
+    // Heroes saved before the 포인트 오브제 option keep their look (new heroes start with an orb).
+    if (n.kind === "hero" && n.hero && n.hero.mark === undefined) return { ...n, children, hero: { ...n.hero, mark: "none" } };
     if (n.kind !== "cards" && n.kind !== "cta" && n.kind !== "footer") return { ...n, children };
     const config = { ...(n[n.kind] as unknown as Record<string, unknown>) };
     const old = typeof config.padding === "number" ? config.padding : n.kind === "cta" && typeof config.size === "string" ? ctaSizes[config.size] : undefined;
@@ -185,7 +190,8 @@ function validExtras(n: Record<string, unknown>): boolean {
   const src = n.src as Record<string, unknown> | undefined, links = n.links as Record<string, unknown> | undefined;
   return (src === undefined || (!!src && typeof src === "object" && typeof src.id === "string" && src.id.length <= 80 && (src.kind === undefined || typeof src.kind === "string")))
     && (links === undefined || (!!links && typeof links === "object" && Object.keys(links).length <= 80 && Object.entries(links).every(([k, v]) => k.length <= 40 && LINK_KEY.test(k) && validHref(v))))
-    && (n.anchor === undefined || validAnchor(n.anchor));
+    && (n.anchor === undefined || validAnchor(n.anchor))
+    && (n.details === undefined || (!!n.details && typeof n.details === "object" && Object.keys(n.details).length <= 40 && Object.entries(n.details as Record<string, unknown>).every(([k, v]) => k.length <= 40 && LINK_KEY.test(k) && typeof v === "string" && v.length <= 20000)));
 }
 export function validLayoutDocument(value: unknown): value is LayoutDocument {
   if (!value || typeof value !== "object") return false;

@@ -26,7 +26,14 @@ export const blobGithub = (t: Pick<GithubTarget, "owner" | "repo" | "ref">, path
 
 const README = ["README.md", "readme.md", "Readme.md", "README.markdown", "README.mdx", "index.md", "README"];
 const MD = /\.(md|markdown|mdx)$/i;
-const LIMITS = { files: 40, bytes: 3_000_000, file: 1_000_000 };
+const LIMITS = { files: 80, bytes: 4_000_000, file: 1_000_000 };
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Full addresses of files in the same repository (github.com/o/r/blob/<ref>/…, raw…/o/r/<ref>/…)
+// are rewritten to root-relative paths, so they are fetched and become pages like relative links.
+export function sameRepoRelative(text: string, t: Pick<GithubTarget, "owner" | "repo">): string {
+  const repo = `${escapeRe(t.owner)}/${escapeRe(t.repo)}`;
+  return text.replace(new RegExp(`https?://(?:www\\.)?(?:github\\.com/${repo}/(?:blob|tree)/[^/\\s)]+|raw\\.githubusercontent\\.com/${repo}/[^/\\s)]+)/`, "gi"), "/");
+}
 
 // Relative links to other Markdown files (or folders, read as their README) inside the repository.
 export function linkedDocs(text: string, from: string): string[] {
@@ -59,7 +66,7 @@ export async function fetchGithubBundle(target: GithubTarget, fetcher: Fetcher =
     }
     if (text.length > LIMITS.file || total + text.length > LIMITS.bytes) return null;
     total += text.length;
-    return text;
+    return sameRepoRelative(text, target);
   };
   // The page to start from: the file given, or the folder's README.
   const dir = target.path.replace(/\/+$/, "");

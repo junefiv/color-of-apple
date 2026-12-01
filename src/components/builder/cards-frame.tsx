@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import { Emph } from "./emphasis";
 import { ArrowLeft, ArrowRight, ChevronRight, Image as ImageIcon } from "lucide-react";
 import { surfaceVars } from "@/lib/section-surface";
 import type { CardItem, CardsConfig } from "@/lib/cards-config";
@@ -10,7 +11,7 @@ import { iconMap } from "./icons";
 export function SectionHeading({ eyebrow, title, desc, more, align }: { eyebrow: string; title: string; desc: string; more: string; align: "start" | "center" | "split" }) {
   if (!eyebrow && !title && !desc && !more) return null;
   return <div className="sc-head" data-align={align}>
-    <div>{eyebrow && <span className="sc-eyebrow" data-edit="eyebrow">{eyebrow}</span>}{title && <h2 data-edit="title">{title}</h2>}{desc && <p data-edit="desc">{desc}</p>}</div>
+    <div>{eyebrow && <span className="sc-eyebrow" data-edit="eyebrow">{eyebrow}</span>}{title && <h2 data-edit="title"><Emph text={title} /></h2>}{desc && <p data-edit="desc"><Emph text={desc} /></p>}</div>
     {more && <span className="sc-more" data-edit="more">{more}<ChevronRight size={16} /></span>}
   </div>;
 }
@@ -33,10 +34,10 @@ export function CardsFrame({ config, mobile }: { config: CardsConfig; mobile: bo
     return <span className="sc-media" data-image-drop={`card:${i}`} data-edit={`card:${i}`}>{item.image ? <img src={item.image} alt="" draggable={false} /> : <ImageIcon size={20} />}</span>;
   };
   const card = (item: CardItem, i: number) => config.variant === "board"
-    ? <li key={i} className="sc-row" data-edit={`card:${i}`}>{config.meta && <span className="sc-tag">{item.tag}</span>}<b>{item.title}</b><small>2026.10.{String(30 - i).padStart(2, "0")}</small><ChevronRight size={16} /></li>
+    ? <li key={i} className="sc-row" data-edit={`card:${i}`}>{config.meta && <span className="sc-tag">{item.tag}</span>}<b><Emph text={item.title} /></b><small>2026.10.{String(30 - i).padStart(2, "0")}</small><ChevronRight size={16} /></li>
     : <li key={i} className="sc-card" data-edit={`card:${i}`}>
       {config.variant === "stats" ? <strong className="sc-value">{item.value}</strong> : media(item, i)}
-      <div className="sc-body">{config.meta && config.variant !== "stats" && item.tag && <span className="sc-tag">{item.tag}</span>}<b>{item.title}</b>{item.text && <p>{item.text}</p>}
+      <div className="sc-body">{config.meta && config.variant !== "stats" && item.tag && <span className="sc-tag">{item.tag}</span>}<b><Emph text={item.title} /></b>{item.text && <p><Emph text={item.text} /></p>}
         {config.meta && config.variant !== "stats" && <small>2026.10.{String(30 - i).padStart(2, "0")}</small>}</div>
     </li>;
 

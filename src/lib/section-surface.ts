@@ -43,6 +43,8 @@ export function placementVars(surface: SectionSurface): Record<string, string> {
     "--sc-page-title": light ? `var(--color-title,${fg})` : base ? `var(--color-base-title,${fg})` : fg,
     // Small marks (eyebrows, tags, badges): 포인트 on the neutral page; on a band, the band's title color.
     "--sc-mark": light ? "var(--color-accent-text,var(--color-primary-default))" : base ? `var(--color-base-title,${fg})` : fg,
+    // Emphasized words and phrases (**bold** in the document, the hero's key phrase): 포인트.
+    "--sc-em": light ? "var(--color-accent-text,var(--color-accent-default))" : base ? `var(--color-base-em,var(--color-accent-default))` : "var(--color-accent-default)",
     "--sc-mark-bg": light ? "var(--color-accent-subtle,color-mix(in oklab,var(--color-accent-default) 14%,transparent))" : `color-mix(in oklab,${fg} 14%,transparent)`,
     // The screen's one filled CTA: 포인트 with its own readable label (메인 when the label cannot read on 포인트).
     "--sc-cta": media ? fg : "var(--color-cta-default,var(--color-primary-default))",

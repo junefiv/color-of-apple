@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { JSDOM } from "jsdom";
+import { applyLinks } from "@/lib/html-export";
 import { fetchGithubBundle, linkedDocs, parseGithub, rawGithub } from "@/lib/doc/github";
 import { readBundle, readSingle } from "@/lib/doc/bundle";
 import { buildSite, candidatesFor, cutPage } from "@/lib/doc/build";
@@ -118,5 +120,130 @@ describe("README details", () => {
     expect(source.pages["Readme_zh-CN.md"].title).toBe("Tool (Readme zh CN)");
     const site = buildSite(source);
     expect(JSON.stringify(site.pages[0].layout.nodes.find(n => n.name === "소개 글") ?? "")).not.toContain("(#install)");
+  });
+});
+
+describe("포인트 on emphasized words", () => {
+  it("keeps the writer's bold and highlights as **…** and drops other marks", async () => {
+    const { emphOf } = await import("@/lib/doc/types");
+    expect(emphOf("작은 팀의 **브랜드** 스튜디오")).toBe("작은 팀의 **브랜드** 스튜디오");
+    expect(emphOf("==핵심== 문구와 *기울임*, [링크](https://x) `코드`")).toBe("**핵심** 문구와 기울임, 링크 코드");
+    expect(emphOf("가격 \\*할인\\*")).toBe("가격 *할인*");
+  });
+  it("carries emphasis into hero titles, section headings and card text", () => {
+    const site = buildSite(readSingle("# 우리 동네 **꽃집**\n\n매일 아침 **계절 꽃**으로 다발을 만들어요.\n\n## 이런 **꽃**을 만들어요\n\n### 꽃다발\n**기념일** 선물용이에요.\n\n### 구독\n2주마다 보내요."));
+    const nodes = site.pages[0].layout.nodes;
+    const hero = nodes.find(n => n.kind === "hero")!.hero!;
+    expect(hero.title).toBe("우리 동네 **꽃집**");
+    expect(hero.body).toBe("매일 아침 **계절 꽃**으로 다발을 만들어요.");
+    const cards = nodes.find(n => n.kind === "cards")!.cards!;
+    expect(cards.title).toBe("이런 **꽃**을 만들어요");
+    expect(cards.items[0].text).toBe("**기념일** 선물용이에요.");
+    // Menus and the site name stay plain.
+    expect(nodes[0].header?.items[0]?.label ?? "").not.toContain("**");
+  });
+  it("uses the AI's phrase when the document stresses nothing", () => {
+    const source = readSingle("# 모퉁이 꽃집\n\n동네 꽃집이에요.\n\n## 소개\n\n글");
+    const site = buildSite(source, { copy: { [source.root]: { highlight: "꽃집" } } });
+    expect(site.pages[0].layout.nodes.find(n => n.kind === "hero")!.hero!.title).toBe("모퉁이 **꽃집**");
+  });
+  it("draws **…** as a 포인트 phrase", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { Emph } = await import("@/components/builder/emphasis");
+    expect(renderToStaticMarkup(createElement(Emph, { text: "우리 동네 **꽃집**" }))).toBe('우리 동네 <em class="pt-em">꽃집</em>');
+  });
+});
+
+describe("README source turned into an intro site", () => {
+  const fence = "```";
+  const readme = [
+    "# Motion Kit", "", "Make launch videos from reference clips.", "",
+    "## Bundled scripts", "", fence + "bash",
+    "# search ~2,000 curated launch videos", "python3 scripts/find_refs.py \"terminal devtool\" --limit 8",
+    "# cut times, change peaks, contact sheet", "bash scripts/analyze_ref.sh \"<X post URL>\" refs/<slug>",
+    "# looping video: first frame must equal last frame", "python3 scripts/loop_seam.py renders/out.mp4",
+    fence, "",
+    "## Project structure", "", fence,
+    "motion-kit/", "├── scripts/        # helper scripts", "├── refs/           # downloaded references", "└── renders/        # outputs",
+    fence, "",
+    "## Notes", "", "This kit is long. ".repeat(60),
+  ].join("\n");
+  it("makes feature cards from commented commands, with the commands in modals", () => {
+    const site = buildSite(readSingle(readme));
+    const nodes = site.pages[0].layout.nodes;
+    const scripts = nodes.find(n => n.name === "Bundled scripts")!;
+    expect(scripts.kind).toBe("cards");
+    expect(scripts.cards?.items.map(i => i.title)).toEqual(["Search ~2,000 curated launch videos", "Cut times, change peaks, contact sheet", "Looping video: first frame must equal last frame"]);
+    expect(scripts.details?.["card:0"]).toContain("python3 scripts/find_refs.py");
+    expect(validSiteDocument(site)).toBe(true);
+  });
+  it("summarises a folder tree and long text, with the full source behind 자세히 보기", () => {
+    const nodes = buildSite(readSingle(readme)).pages[0].layout.nodes;
+    const tree = nodes.find(n => n.name === "Project structure")!;
+    expect(tree.kind).toBe("brief");
+    expect((tree.block?.points as { label: string }[]).map(p => p.label)).toEqual(["scripts/ — helper scripts", "refs/ — downloaded references", "renders/ — outputs"]);
+    expect(tree.details?.cta).toContain("├── scripts/");
+    const notes = nodes.find(n => n.name === "Notes")!;
+    expect(notes.kind).toBe("brief");
+    expect(String(notes.block?.desc).length).toBeLessThanOrEqual(200);
+    // Nothing on the intro page is a raw code block.
+    expect(nodes.some(n => n.kind === "code")).toBe(false);
+  });
+  it("keeps code as code on document pages", () => {
+    const source = readBundle([{ path: "index.md", text: "# Home\n\nHi.\n\n[Guide](guide.md)" }, { path: "guide.md", text: readme.replace("# Motion Kit", "# Guide") }], {});
+    const guide = buildSite(source).pages.find(p => p.path !== "/")!;
+    expect(guide.kind).toBe("doc");
+    expect(String(guide.layout.nodes.find(n => n.kind === "docpage")?.block?.md)).toContain("python3 scripts/find_refs.py");
+  });
+  it("turns details into modals that open by :target on export", () => {
+    const dom = new JSDOM(`<div id="root"><section data-id="n1"><div data-edit="card:0"><b>Search</b></div><div class="coa-modal" data-detail="card:0" aria-hidden="true"><div class="coa-modal-card"><span class="coa-modal-close">×</span><p>code</p></div></div></section></div>`);
+    const root = dom.window.document.getElementById("root") as unknown as HTMLElement;
+    applyLinks(root, [{ id: "n1", kind: "cards", details: { "card:0": "code" }, children: [] }], h => h, "");
+    const modal = root.querySelector(".coa-modal")!;
+    expect(modal.id).toMatch(/^d-/);
+    expect(root.querySelector('[data-edit="card:0"]')?.parentElement?.getAttribute("href")).toBe(`#${modal.id}`);
+    expect(modal.querySelector("a.coa-modal-close")?.getAttribute("href")).toBe("#");
+  });
+});
+
+describe("every link leads somewhere", () => {
+  it("rewrites full addresses into the same repository so those files become pages", async () => {
+    const { sameRepoRelative } = await import("@/lib/doc/github");
+    const t = { owner: "o", repo: "my.repo" };
+    expect(sameRepoRelative("[A](https://github.com/o/my.repo/blob/main/docs/a.md) [B](https://raw.githubusercontent.com/o/my.repo/HEAD/b.md) [C](https://github.com/x/y/blob/main/c.md)", t))
+      .toBe("[A](/docs/a.md) [B](/b.md) [C](https://github.com/x/y/blob/main/c.md)");
+  });
+  it("turns a related-links list into link cards that open each page", () => {
+    const source = readBundle([
+      { path: "README.md", text: "# Kit\n\nA kit.\n\n## Related\n\n- [Workflow guide](docs/workflow.md) — how a reel is made\n- [Design rules](docs/design.md) — colors and type\n- [Changelog](CHANGELOG.md)" },
+      { path: "docs/workflow.md", text: "# Workflow\n\n글" }, { path: "docs/design.md", text: "# Design\n\n글" }, { path: "CHANGELOG.md", text: "# Changelog\n\n글" },
+    ], { root: "README.md", keepFolders: true });
+    const site = buildSite(source);
+    const related = site.pages[0].layout.nodes.find(n => n.name === "Related")!;
+    expect(related.kind).toBe("cards");
+    expect(related.cards?.items.map(i => [i.title, i.text])).toEqual([["Workflow guide", "how a reel is made"], ["Design rules", "colors and type"], ["Changelog", ""]]);
+    const paths = Object.fromEntries(site.pages.map(p => [p.title, p.path]));
+    expect(related.links).toEqual({ "card:0": paths.Workflow, "card:1": paths.Design, "card:2": paths.Changelog });
+  });
+  it("splits 'Title — body' items and keeps long processes on a timeline", () => {
+    const steps = Array.from({ length: 10 }, (_, i) => `${i + 1}. Step${i + 1} — does thing ${i + 1}`).join("\n");
+    const site = buildSite(readSingle(`# P\n\n소개\n\n## Workflow\n\n${steps}`));
+    const node = site.pages[0].layout.nodes.find(n => n.kind === "steps")!;
+    expect(node.block?.variant).toBe("timeline");
+    expect((node.block?.items as { title: string; body: string }[])[0]).toMatchObject({ title: "Step1", body: "does thing 1" });
+  });
+  it("gives the hero keywords or a notice instead of an orb, and closes a repository site with a CTA band", () => {
+    const md = "# Kit\n\nMake reels.\n\n## Install\n\nnpm i kit\n\n## Workflow\n\n글\n\n## Design\n\n글\n\n## Scripts\n\n글\n\n## License\n\nMIT";
+    const looks = Array.from({ length: 6 }, (_, seed) => { const src = readSingle(md); src.homepage = "https://github.com/o/kit"; return buildSite(src, { seed }).pages[0].layout.nodes; });
+    for (const nodes of looks) {
+      const hero = nodes.find(n => n.kind === "hero")!.hero!;
+      expect(hero.mark).toBe("none");
+      const cta = nodes.find(n => n.kind === "cta")!;
+      expect(cta.cta?.primary).toBe("GitHub에서 보기");
+      expect(cta.links).toMatchObject({ primary: "https://github.com/o/kit", secondary: "#install" });
+    }
+    // Across seeds the topics show up either running in the hero or as a band right under it.
+    expect(looks.some(nodes => nodes.find(n => n.kind === "hero")!.hero!.ticker)).toBe(true);
   });
 });

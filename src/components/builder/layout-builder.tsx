@@ -5,7 +5,7 @@ import Link from "next/link";
 import { captureExport } from "@/lib/html-export";
 import { appendToZip, dataUrlBytes } from "@/lib/zip-append";
 import { useAuth } from "@/components/auth/auth-provider";
-import { BookOpenText, Eye, X, ArrowDown, ArrowUp, Check, ChevronDown, Bot, Code2, Columns2, Columns3, Dices, Grid2x2, LayoutTemplate, Rows2, Download, FileCode2, FileJson, Frame, Lock, GripVertical, Image as ImageIcon, LayoutGrid, Layers, Megaphone, MousePointerClick, PanelBottom, Menu, Monitor, Plus, Redo2, RotateCcw, Smartphone, Trash2, Undo2 } from "lucide-react";
+import { BookOpenText, Eye, Loader2, X, ArrowDown, ArrowUp, Check, ChevronDown, Bot, Code2, Columns2, Columns3, Dices, Grid2x2, LayoutTemplate, Rows2, Download, FileCode2, FileJson, Frame, Lock, GripVertical, Image as ImageIcon, LayoutGrid, Layers, Megaphone, MousePointerClick, PanelBottom, Menu, Monitor, Plus, Redo2, RotateCcw, Smartphone, Trash2, Undo2 } from "lucide-react";
 import { HeaderFrame } from "./header-frame";
 import { HeaderSettings } from "./header-settings";
 import { HeroFrame } from "./hero-frame";
@@ -38,12 +38,13 @@ import { withHeroDefaults } from "@/lib/hero-config";
 import { headerOf, presetSets } from "@/lib/layout-presets";
 import { applyBrand, autoRecipe, buildRecipe, plainNames, recipeByKey, suggestNext } from "@/lib/page-recipes";
 import { readImageFile } from "@/lib/image-data";
-import { surfaceColors } from "@/lib/section-surface";
+import { surfaceColors, surfaceVars } from "@/lib/section-surface";
+import { MarkdownView } from "./markdown-view";
 import { unzipSync, zipSync } from "fflate";
 import { DocImportSheet } from "./doc-import-sheet";
 import { LinkEditor, ShapePicker, SitePanel } from "./site-panel";
 import { loadSite, saveSite } from "@/lib/site-store";
-import { addPage, migrateSite, movePage, relativeHref, removePage, shareChrome, singlePageSite, syncNavMenu, validSiteDocument, type SiteDocument, type SitePage } from "@/lib/site";
+import { addPage, adoptPages, migrateSite, movePage, relativeHref, removePage, sameAddress, shareChrome, singlePageSite, syncNavMenu, validSiteDocument, type SiteDocument, type SitePage } from "@/lib/site";
 import { IMPORT_ERRORS, importNotion, importUrl, refine, siteFrom, type Imported } from "@/lib/doc/client";
 import { buildSite, rebuildSection, sectionCandidates } from "@/lib/doc/build";
 import { mergeSite } from "@/lib/doc/merge";
@@ -161,6 +162,13 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   const [exportDoc, setExportDoc] = useState<LayoutDocument | null>(null);
   // Full-window preview where links work: menus and buttons open their pages, anchors scroll.
   const [preview, setPreview] = useState<{ page: string; device: Device } | null>(null);
+  // An open detail modal in the preview, and a short hint for buttons that lead nowhere yet.
+  const [previewDetail, setPreviewDetail] = useState<string | null>(null);
+  const [previewHint, setPreviewHint] = useState("");
+  // A link that could not be brought in: the hint offers to open it in a new tab instead.
+  const [previewFailed, setPreviewFailed] = useState("");
+  const [migrating, setMigrating] = useState(false);
+  useEffect(() => { if (!previewHint || migrating) return; const t = window.setTimeout(() => { setPreviewHint(""); setPreviewFailed(""); }, previewFailed ? 8000 : 3600); return () => window.clearTimeout(t); }, [previewHint, migrating, previewFailed]);
   const activePage = site?.pages.find(p => p.id === activeId);
   const pageFrame = pageOf(doc);
   // A mobile-first column shows the phone layout on the PC screen too, so edits there target mobile.
@@ -322,11 +330,63 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     }
     return undefined;
   }
+  // An outside link clicked in the preview: the page it points at is read (a GitHub repository or
+  // file, a Markdown address, or a web page turned into Markdown), built in this site's style and
+  // added as pages; links to that address across the site now open the new page. Video, map and
+  // social links still open in a new tab.
+  async function openOutside(href: string) {
+    const current = siteRef.current;
+    const goTo = (pageId: string, note: string) => { setPreview(v => v && { ...v, page: pageId }); setPreviewScroll({ hash: "", at: Date.now() }); setPreviewHint(note); };
+    if (!current || !multi) { window.open(href, "_blank", "noopener,noreferrer"); return; }
+    const source = current.source;
+    if ((source?.url && sameAddress(source.url, href)) || (source?.snapshot?.homepage && sameAddress(source.snapshot.homepage, href))) {
+      const home = current.pages.find(p => p.path === "/"); if (home) goTo(home.id, "이 사이트의 원문 주소예요 · 첫 페이지로 왔어요"); return;
+    }
+    const known = current.pages.find(p => p.origin && sameAddress(p.origin, href));
+    if (known) { goTo(known.id, ""); return; }
+    if (/youtube\.com|youtu\.be|vimeo\.com|maps\.|map\.naver|map\.kakao|figma\.com|instagram\.com|facebook\.com|twitter\.com|x\.com\/|linkedin\.com|tiktok\.com/i.test(href)) { window.open(href, "_blank", "noopener,noreferrer"); return; }
+    if (migrating) return;
+    setMigrating(true); setPreviewFailed(""); setPreviewHint("링크한 페이지를 읽어서 이 사이트의 페이지로 옮기는 중이에요…");
+    try {
+      const built = siteFrom(await importUrl(href));
+      const latest = siteRef.current ?? current;
+      const { site: next, page } = adoptPages(latest, built, href, doc);
+      setSiteBackup({ site: latest, active: activeId });
+      storeSite(next);
+      // Links on the open page that pointed outside now point at the new page.
+      const open = next.pages.find(p => p.id === activeId);
+      if (open) setDoc(open.layout);
+      goTo(page.id, `‘${page.title}’ 페이지를 가져왔어요 · 이제 이 링크는 사이트 안에서 열려요`);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "";
+      setPreviewFailed(href);
+      setPreviewHint(IMPORT_ERRORS[code] ? `가져오지 못했어요 · ${IMPORT_ERRORS[code]}` : "이 링크의 페이지를 가져오지 못했어요 (사이트가 막았거나 로그인이 필요해요)");
+    } finally { setMigrating(false); }
+  }
+  // The detail a click in the preview opens: Markdown kept on the clicked part of its layer.
+  function detailAt(target: HTMLElement): string | undefined {
+    const nodeEl = target.closest<HTMLElement>("[data-id]");
+    const node = nodeEl && findLayoutNode(previewDoc.nodes, nodeEl.dataset.id ?? "");
+    if (!node?.details || !nodeEl) return undefined;
+    for (let el: HTMLElement | null = target; el && el !== nodeEl; el = el.parentElement) {
+      const key = el.dataset.edit;
+      if (key && node.details[key]) return node.details[key];
+    }
+    return undefined;
+  }
   function followPreviewLink(e: React.MouseEvent) {
-    const href = linkAt(e.target as HTMLElement);
-    if (!href) return; // Tabs, accordions and sliders keep working.
+    const target = e.target as HTMLElement;
+    const detail = detailAt(target);
+    if (detail) { e.preventDefault(); e.stopPropagation(); setPreviewDetail(detail); return; }
+    const href = linkAt(target);
+    if (!href) {
+      // A button with nothing behind it says so instead of silently doing nothing.
+      if (target.closest(".hr-btn, .ct-btn, .bk-btn, .bk-link, .hd-cta, .dk-callout-cta, .sc-more, [data-edit^=card]")) { e.preventDefault(); e.stopPropagation(); setPreviewHint("이 버튼에는 아직 연결된 곳이 없어요 · 편집 화면에서 버튼을 누르고 ‘링크’로 연결할 수 있어요"); }
+      return; // Tabs, accordions and sliders keep working.
+    }
     e.preventDefault(); e.stopPropagation();
-    if (/^(https?:|mailto:|tel:)/.test(href)) { window.open(href, "_blank", "noopener,noreferrer"); return; }
+    if (/^https?:/.test(href)) { void openOutside(href); return; }
+    if (/^(mailto:|tel:)/.test(href)) { window.open(href, "_blank", "noopener,noreferrer"); return; }
     const [path, hash = ""] = href.split("#");
     const page = path ? site?.pages.find(p => p.path === path) : previewPage;
     if (path && !page) { setNotice(`‘${path}’ 페이지가 사이트에 없어요`); return; }
@@ -346,10 +406,10 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   }, [previewScroll, preview?.page]);
   useEffect(() => {
     if (!preview) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPreview(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { if (previewDetail) setPreviewDetail(null); else setPreview(null); } };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [preview]);
+  }, [preview, previewDetail]);
   function commit(next: LayoutDocument) { setPast(p => [...p.slice(-49), doc]); setFuture([]); setDoc(next); }
   function patchNode(update: (n: LayoutNode) => LayoutNode) { if (node) commit({ ...doc, nodes: updateLayoutNode(doc.nodes, node.id, update) }); }
   function patchStyle(patch: Partial<LayoutStyle>) { patchNode(n => ({ ...n, [device]: { ...n[device], ...patch } })); }
@@ -711,6 +771,10 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
         {platform === "web" && <div className="lb-steps" role="group" aria-label="미리볼 화면"><button aria-pressed={preview.device === "desktop"} onClick={() => setPreview({ ...preview, device: "desktop" })}><Monitor size={14} />PC</button><button aria-pressed={preview.device === "mobile"} onClick={() => setPreview({ ...preview, device: "mobile" })}><Smartphone size={14} />모바일</button></div>}
         <button className="lb-preview-close" aria-label="미리보기 닫기" onClick={() => setPreview(null)}><X size={16} /></button>
       </div>
+      {previewHint && <div className="lb-preview-hint" role="status">{migrating && <Loader2 size={13} className="dk-spin" />}{previewHint}{previewFailed && <button type="button" onClick={() => { window.open(previewFailed, "_blank", "noopener,noreferrer"); setPreviewFailed(""); setPreviewHint(""); }}>새 탭에서 열기</button>}</div>}
+      {previewDetail && <div className="lb-preview-modal" role="dialog" aria-label="자세히" onClick={e => { if (e.target === e.currentTarget) setPreviewDetail(null); }}>
+        <div className="coa-modal-card" style={surfaceVars("bk", "surface") as CSSProperties}><button type="button" className="coa-modal-close" aria-label="닫기" onClick={() => setPreviewDetail(null)}>×</button><MarkdownView md={previewDetail} /></div>
+      </div>}
       <div className="lb-preview-stage" ref={previewStage} onClickCapture={followPreviewLink}>
         <DeviceArtboard key={`${preview.page}-${preview.device}`} mobile={preview.device === "mobile"} active={false} onActivate={NOOP} onClear={NOOP} onPage={NOOP} onStyle={NOOP} onResize={NOOP} resizing={null} doc={previewDoc} selected="" onSelect={NOOP} onDrag={NOOP} hint={null} onHint={NOOP} onDropHint={NOOP} onLeave={NOOP} removing={null} imageOver={null} headerPreview="" onAdd={NOOP} suggest={[]} onQuick={NOOP} toTop={0} />
       </div>
@@ -875,6 +939,8 @@ function DeviceArtboard({ mobile, active, onActivate, onClear, onPage, onStyle, 
           : n.kind === "footer" ? <FooterFrame config={withFooterDefaults(n.footer)} menu={footerMenu} mobile={narrow} />
           : n.kind === "floating" ? <FloatingFrame config={withFloatingDefaults(n.floating)} mobile={narrow} />
           : specOf(n.kind) ? <BlockFrame kind={n.kind} config={withBlockDefaults(specOf(n.kind)!, n.block)} mobile={narrow} /> : n.children.length ? render(n.children, n.id) : <button type="button" className="lb-drop-placeholder" onClick={e => { e.stopPropagation(); onAdd(e.currentTarget, n.id); }}><Plus size={24} strokeWidth={1} /><span>{n.kind === "section" ? "비어 있어요 · 눌러서 구역 추가" : "빈 칸 · 눌러서 내용 넣기"}</span></button>}
+        {/* Detail modals: hidden here, opened in the preview and (by :target) in the exported site. */}
+        {n.details && Object.entries(n.details).map(([key, md]) => <div key={key} className="coa-modal" data-detail={key} aria-hidden><div className="coa-modal-card" style={surfaceVars("bk", "surface") as CSSProperties}><span className="coa-modal-close" aria-label="닫기">×</span><MarkdownView md={md} /></div></div>)}
       </div>;
     });
   }

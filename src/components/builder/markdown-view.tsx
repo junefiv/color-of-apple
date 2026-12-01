@@ -32,7 +32,8 @@ export function MarkdownView({ md, lead = false, className = "" }: { md: string;
     const k = `${key}${i}`;
     switch (n.type) {
       case "text": return n.value;
-      case "strong": return <strong key={k}>{inline(n.children, k)}</strong>;
+      // Bold in the document is what its writer emphasized: drawn in 포인트.
+      case "strong": return <strong key={k} className="pt-em">{inline(n.children, k)}</strong>;
       case "emphasis": return <em key={k}>{inline(n.children, k)}</em>;
       case "delete": return <del key={k}>{inline(n.children, k)}</del>;
       case "inlineCode": return <code key={k}>{n.value}</code>;

@@ -13,13 +13,13 @@ const TABS: { key: Tab; label: string; icon: typeof FileText }[] = [
   { key: "notion", label: "노션 링크", icon: Link2 }, { key: "files", label: "파일 · zip", icon: FileArchive },
   { key: "url", label: "깃허브", icon: GitBranch }, { key: "paste", label: "붙여넣기", icon: FileText },
 ];
-const SAMPLE = `# 모퉁이 꽃집
+const SAMPLE = `# 모퉁이 **꽃집**
 
-동네 골목의 작은 꽃집이에요. 계절 꽃으로 매일 아침 다발을 만들어요.
+동네 골목의 작은 꽃집이에요. **계절 꽃**으로 매일 아침 다발을 만들어요.
 
 [예약 문의](mailto:hello@example.com)
 
-## 이런 꽃을 만들어요
+## 이런 **꽃**을 만들어요
 
 ### 💐 꽃다발
 기념일과 선물용 꽃다발.

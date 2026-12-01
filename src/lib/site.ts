@@ -5,7 +5,8 @@ import type { DocSource, SourceKind } from "./doc/types";
 // layout document, so the builder edits one page at a time exactly as before. Pages built from a
 // document keep the source ref they came from, which is how a sync finds them again.
 export type PageKind = "landing" | "doc" | "list" | "detail" | "custom";
-export type SitePage = { id: string; path: string; title: string; kind: PageKind; parent: string | null; nav: boolean; ref?: string; layout: LayoutDocument };
+// `origin` is the outside address a page was brought in from (a link clicked in the preview).
+export type SitePage = { id: string; path: string; title: string; kind: PageKind; parent: string | null; nav: boolean; ref?: string; origin?: string; layout: LayoutDocument };
 export type SiteSource = { kind: SourceKind; label: string; url?: string; token?: string; syncedAt: number;
   // Pasted Markdown, kept so a sync can start from the last version instead of an empty box.
   text?: string;
@@ -27,7 +28,7 @@ export function validSiteDocument(value: unknown): value is SiteDocument {
     if (!p || typeof p.id !== "string" || ids.has(p.id) || typeof p.path !== "string" || paths.has(p.path) || !/^\/[^\s?#]*$/.test(p.path) || p.path.length > 200) return false;
     ids.add(p.id); paths.add(p.path);
     return typeof p.title === "string" && p.title.length <= 200 && KINDS.includes(p.kind) && (p.parent === null || typeof p.parent === "string") && typeof p.nav === "boolean"
-      && (p.ref === undefined || typeof p.ref === "string") && validLayoutDocument(p.layout);
+      && (p.ref === undefined || typeof p.ref === "string") && (p.origin === undefined || (typeof p.origin === "string" && p.origin.length <= 1000)) && validLayoutDocument(p.layout);
   }) && site.pages.every(p => p.parent === null || ids.has(p.parent));
 }
 export function migrateSite(site: SiteDocument): SiteDocument {
@@ -140,4 +141,45 @@ export function syncNavMenu(site: SiteDocument, pageId: string): SiteDocument {
     return { ...n, header: { ...n.header, items }, links };
   };
   return { ...site, pages: site.pages.map(p => ({ ...p, layout: { ...p.layout, nodes: p.layout.nodes.map(fixHeader) } })) };
+}
+
+// Every link a layer holds (part links and links inside Markdown), mapped through `fn`.
+export function mapNodeHrefs(node: LayoutNode, fn: (href: string) => string): LayoutNode {
+  let out = node;
+  if (node.links) out = { ...out, links: Object.fromEntries(Object.entries(node.links).map(([k, v]) => [k, fn(v)])) };
+  if (node.block && typeof node.block.md === "string") out = { ...out, block: { ...node.block, md: node.block.md.replace(/\]\(([^)\s]+)\)/g, (m, href: string) => `](${fn(href)})`) } };
+  if (node.details) out = { ...out, details: Object.fromEntries(Object.entries(node.details).map(([k, md]) => [k, md.replace(/\]\(([^)\s]+)\)/g, (m, href: string) => `](${fn(href)})`)])) };
+  return node.children.length ? { ...out, children: node.children.map(child => mapNodeHrefs(child, fn)) } : out;
+}
+
+export const sameAddress = (a: string, b: string) => {
+  const norm = (u: string) => u.trim().replace(/#.*$/, "").replace(/\?.*$/, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/i, "").toLowerCase();
+  return norm(a) === norm(b);
+};
+
+// Brings pages built from a linked address into the site: they live under one new top-level path,
+// wear this site's header and footer (and so its palette), keep links among themselves, and every
+// link in the site that pointed at `origin` now opens the new page instead of leaving the site.
+export function adoptPages(site: SiteDocument, built: SiteDocument, origin: string, chromeFrom: LayoutDocument): { site: SiteDocument; page: SitePage } {
+  const root = built.pages.find(p => p.path === "/") ?? built.pages[0];
+  const taken = new Set(site.pages.map(p => p.path.split("/")[1]).filter(Boolean));
+  const base = (root.title || "page").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-").slice(0, 40) || "page";
+  let slug = base;
+  for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+  const move = (path: string) => path === "/" ? `/${slug}` : `/${slug}${path}`;
+  const inside = (href: string) => {
+    if (!href.startsWith("/") || href.startsWith("//")) return href;
+    const [path, hash] = href.split("#");
+    return `${move(path || "/")}${hash !== undefined ? `#${hash}` : ""}`;
+  };
+  const chrome = (kind: "header" | "footer") => chromeFrom.nodes.filter(n => n.kind === kind).map(n => ({ ...n, id: `${kind}-${crypto.randomUUID()}` }));
+  const ids = new Map(built.pages.map(p => [p.id, newPageId()]));
+  const pages: SitePage[] = built.pages.map(p => ({
+    id: ids.get(p.id)!, path: move(p.path), title: p.title, kind: p.kind, parent: p.parent ? ids.get(p.parent) ?? null : null, nav: false,
+    ...(p === root ? { origin } : {}),
+    layout: { ...chromeFrom, nodes: [...chrome("header"), ...p.layout.nodes.filter(n => n.kind !== "header" && n.kind !== "footer").map(n => mapNodeHrefs(n, inside)), ...chrome("footer")] },
+  }));
+  const target = move("/");
+  const rewired = site.pages.map(p => ({ ...p, layout: { ...p.layout, nodes: p.layout.nodes.map(n => mapNodeHrefs(n, href => sameAddress(href, origin) ? target : href)) } }));
+  return { site: { ...site, pages: [...rewired, ...pages] }, page: pages.find(p => p.path === target)! };
 }

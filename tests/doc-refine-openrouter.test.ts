@@ -5,7 +5,7 @@ import { readSingle } from "@/lib/doc/bundle";
 vi.mock("@/lib/billing/server/http", () => ({ requireBillingUser: vi.fn(async () => ({ uid: "u1", email: "a@b.c" })) }));
 
 const layout = { sections: [{ sid: "s1", kind: "faq", reason: "질문과 답이에요" }] };
-const copy = { pages: [{ ref: "index.md", eyebrow: "동네 꽃집", summary: "골목의 작은 꽃집이에요." }], description: "동네 꽃집 소개" };
+const copy = { pages: [{ ref: "index.md", eyebrow: "동네 꽃집", summary: "골목의 작은 꽃집이에요.", highlight: "꽃집" }], description: "동네 꽃집 소개" };
 const reply = (value: unknown) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(value) } }] }), { status: 200 });
 const source = readSingle("# 꽃집\n\n동네 꽃집이에요.\n\n## 자주 묻는 질문\n\n### 배송돼요?\n네.\n\n### 당일 되나요?\n네.\n\n## 오시는 길\n\n주소: 서울 마포구 와우산로 00");
 
@@ -83,5 +83,15 @@ describe("refine route with OpenRouter", () => {
     expect((await call()).status).toBe(503);
     fetchMock.mockReset(); fetchMock.mockImplementation(async () => new Response("{}", { status: 500 }));
     expect((await (await call()).json()).error).toBe("ai_failed");
+  });
+});
+
+describe("point on the words that matter", () => {
+  it("keeps only a highlight copied from the title, and not the whole title", () => {
+    const request = refineRequest(readSingle(["# 모퉁이 꽃집", "", "동네 꽃집이에요.", "", "## 자주 묻는 질문", "", "### 배송돼요?", "네.", "", "### 당일 되나요?", "네."].join(String.fromCharCode(10))));
+    const pick = (highlight: string) => refineOptions(request, { sections: [], pages: [{ ref: request.pages[0].ref, eyebrow: "", summary: "", highlight }], description: "" }).copy?.[request.pages[0].ref]?.highlight;
+    expect(pick("꽃집")).toBe("꽃집");
+    expect(pick("꽃가게")).toBe("");
+    expect(pick(request.pages[0].title)).toBe("");
   });
 });

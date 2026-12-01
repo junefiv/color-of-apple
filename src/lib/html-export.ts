@@ -32,7 +32,8 @@ export function cleanArtboard(viewport: Element): HTMLElement {
 // anchors become ids. The desktop and phone copies both sit in the exported page, so the phone copy
 // gets its own id prefix and its in-page links follow it. Site paths become relative to `path`, so
 // an exported folder of pages also opens straight from disk.
-type LinkNode = { id: string; kind: string; anchor?: string; links?: Record<string, string>; children: LinkNode[] };
+type LinkNode = { id: string; kind: string; anchor?: string; links?: Record<string, string>; details?: Record<string, string>; children: LinkNode[] };
+const shortHash = (text: string) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const findNode = (nodes: LinkNode[], id: string): LinkNode | undefined => { for (const n of nodes) { if (n.id === id) return n; const f = findNode(n.children, id); if (f) return f; } };
 function partOf(el: HTMLElement, key: string): HTMLElement | null {
   const own = (list: Iterable<HTMLElement>) => [...list].filter(x => x.closest("[data-id]") === el);
@@ -62,6 +63,18 @@ export function applyLinks(root: HTMLElement, nodes: LinkNode[], resolve: (href:
       const part = partOf(el, key);
       if (!part) continue;
       wrap(part.querySelector(".bk-btn, .bk-link, .dk-callout-cta, .hd-cta, .bk-play") ?? part, href);
+    }
+    // Detail modals open by :target: the part links to its modal, the modal's × links back.
+    for (const key of Object.keys(node.details ?? {})) {
+      const modal = [...el.querySelectorAll<HTMLElement>(`.coa-modal[data-detail="${key}"]`)].find(m => m.closest("[data-id]") === el);
+      if (!modal) continue;
+      const id = `${idPrefix}d-${shortHash(`${node.id}:${key}`)}`;
+      modal.id = id; modal.removeAttribute("aria-hidden");
+      const close = modal.querySelector(".coa-modal-close");
+      if (close) { const a = doc.createElement("a"); a.href = "#"; a.className = close.className; a.setAttribute("aria-label", "닫기"); a.textContent = "×"; close.replaceWith(a); }
+      const part = node.links?.[key] ? null : partOf(el, key);
+      const target = part ? part.querySelector(".bk-btn, .bk-link, .dk-callout-cta") ?? part : null;
+      if (target && !target.closest("a")) { const a = doc.createElement("a"); a.href = `#${id}`; a.className = "coa-link"; target.parentNode?.insertBefore(a, target); a.appendChild(target); }
     }
   }
   for (const span of root.querySelectorAll<HTMLElement>(".mdv-a[data-href]")) {

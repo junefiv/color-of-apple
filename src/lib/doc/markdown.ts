@@ -136,7 +136,7 @@ function calloutFrom(children: DocBlock[]): BlockOf<"callout"> {
 
 function block(node: RootContent): DocBlock[] {
   switch (node.type) {
-    case "heading": return [{ type: "heading", depth: node.depth, text: inlineText(node.children).trim() }];
+    case "heading": return [{ type: "heading", depth: node.depth, text: inlineText(node.children).trim(), md: inlineMd(node.children).trim() }];
     case "thematicBreak": return [{ type: "divider" }];
     case "code": return [{ type: "code", lang: node.lang ?? "", code: node.value }];
     case "table": {

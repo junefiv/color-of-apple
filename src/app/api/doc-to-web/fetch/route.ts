@@ -26,7 +26,13 @@ export async function POST(request: Request) {
     if (res.url && rawUrl(res.url) === null) return json({ error: "invalid_url" }, 400);
     if (!res.ok) return json({ error: res.status === 404 ? "not_found" : "fetch_failed" }, 502);
     const type = res.headers.get("content-type") ?? "";
-    if (/text\/html/.test(type) && !/\.(md|markdown)$/i.test(url.pathname)) return json({ error: "not_markdown" }, 415);
+    // A web page comes back as HTML; the browser turns its main content into Markdown (doc/client.ts).
+    if (/text\/html/.test(type) && !/\.(md|markdown)$/i.test(url.pathname)) {
+      const html = await res.text();
+      if (html.length > 3_000_000) return json({ error: "too_large" }, 413);
+      return json({ html, url: rawUrl(res.url || url.href)?.href ?? url.href });
+    }
+    if (!/^(text\/|application\/(json|xml|octet-stream))/.test(type) && type) return json({ error: "not_markdown" }, 415);
     let text = await res.text(), final = url;
     // A git symlink comes back as one line naming the real file: follow it once.
     const pointer = text.trim();

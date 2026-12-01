@@ -5,7 +5,7 @@ import { aligns, head, headDefaults, P, style, type Insets4 } from "./block-help
 // lists, tables, callouts and links survive as written. The preview draws the Markdown itself.
 export const docBlockPadding: Record<string, [Insets4, Insets4]> = {
   prose: [[80, 64, 80, 64], [48, 20, 48, 20]], callout: [[32, 64, 32, 64], [20, 20, 20, 20]], code: [[48, 64, 48, 64], [28, 16, 28, 16]],
-  quote: [[96, 64, 96, 64], [56, 20, 56, 20]], docpage: [[48, 48, 96, 48], [24, 20, 64, 20]],
+  quote: [[96, 64, 96, 64], [56, 20, 56, 20]], docpage: [[48, 48, 96, 48], [24, 20, 64, 20]], brief: [[96, 64, 96, 64], [56, 20, 56, 20]],
 };
 
 const widths = [["narrow", "좁게"], ["medium", "보통"], ["wide", "넓게"]] as const;
@@ -60,5 +60,18 @@ const docpage: BlockSpec = { kind: "docpage", name: "문서 페이지", group: "
     P("wiki", "위키", "왼쪽 목록만 · 넓은 본문", { sidebar: true, toc: false, width: "wide" })],
 };
 
-export const docBlockSpecs: BlockSpec[] = [prose, callout, code, quote, docpage];
-export const DOC_KINDS = ["prose", "callout", "code", "quote", "docpage"] as const;
+// An intro-site section for technical or long source text: a heading, a short summary, a few key
+// points, and "자세히 보기" opening the full text in a modal (node.details). README code blocks,
+// folder trees and long write-ups land here instead of on the page as raw text.
+const brief: BlockSpec = { kind: "brief", name: "요약 소개", group: "문서 · 글", note: "핵심 요약 · 포인트 · 자세히 보기 모달", place: "flow",
+  sections: [head("섹션 제목"),
+    { part: "points", title: "핵심 포인트", fields: [list("points", "포인트", [t("label", "포인트", 90)], i => ({ label: `핵심 포인트 ${i + 1}` }), { max: 6, min: 0, add: "포인트 추가", title: "label" })] },
+    { part: "cta", title: "자세히 보기", note: "누르면 원문이 모달로 열려요.", fields: [t("cta", "버튼 문구", 24, { placeholder: "비우면 숨김" })] },
+    { part: "layout", title: "모양", fields: [seg("layout", "배치", [["split", "왼쪽 제목 · 오른쪽 요약"], ["center", "가운데"], ["card", "카드 박스"]])] },
+    style()],
+  defaults: () => ({ ...headDefaults("OVERVIEW", "한눈에 보기", "핵심을 두세 문장으로 요약해요."), points: [0, 1, 2].map(i => ({ label: ["무엇을 하는지", "누구에게 맞는지", "어떻게 시작하는지"][i] })), cta: "자세히 보기", layout: "split" }),
+  presets: [P("split", "왼쪽 제목", "제목 왼쪽 · 요약과 포인트 오른쪽", { layout: "split" }), P("center", "가운데", "가운데 정렬 요약", { layout: "center" }), P("card", "카드 박스", "옅은 박스 안 요약", { layout: "card", surface: "subtle" })],
+};
+
+export const docBlockSpecs: BlockSpec[] = [prose, callout, code, quote, docpage, brief];
+export const DOC_KINDS = ["prose", "callout", "code", "quote", "docpage", "brief"] as const;

@@ -12,7 +12,7 @@ import { newPageId, pagePath, type PageKind, type SiteDocument, type SitePage } 
 import { BUNDLE_IMAGE, sectionSid } from "./bundle";
 import { uniqueSlug } from "./slug";
 import { toMarkdown } from "./to-markdown";
-import { hashId, plainOf, youtubeId, type BlockOf, type DocBlock, type DocLink, type DocPage, type DocSource } from "./types";
+import { emphOf, hashId, plainOf, youtubeId, type BlockOf, type DocBlock, type DocLink, type DocPage, type DocSource } from "./types";
 
 // Document → site, by rules alone (no AI): every page is cut into sections at its H2 headings, each
 // section's shape (repeated H3s, images, numbers, toggles, tables, quotes…) is scored against the
@@ -20,8 +20,9 @@ import { hashId, plainOf, youtubeId, type BlockOf, type DocBlock, type DocLink, 
 // same site out — a sync redraws only what changed in the document.
 
 // ---------- sections ----------
-export type Item = { title: string; blocks: DocBlock[]; text: string; image: string; links: DocLink[]; emoji: string };
-export type Section = { sid: string; index: number; title: string; eyebrow: string; desc: string; blocks: DocBlock[]; items: Item[]; anchor: string };
+// `titleEm` / `textEm` keep the writer's emphasis as **…** (drawn in 포인트); `title` / `text` are plain.
+export type Item = { title: string; titleEm: string; blocks: DocBlock[]; text: string; textEm: string; image: string; links: DocLink[]; emoji: string };
+export type Section = { sid: string; index: number; title: string; titleEm: string; eyebrow: string; desc: string; blocks: DocBlock[]; items: Item[]; anchor: string };
 export type PageCut = { intro: DocBlock[]; sections: Section[] };
 
 const firstImage = (blocks: DocBlock[]): string => { for (const b of blocks) { if (b.type === "image") return b.src; if (b.type === "columns") { const s = firstImage(b.columns.flat()); if (s) return s; } } return ""; };
@@ -35,27 +36,27 @@ function itemsOf(blocks: DocBlock[]): Item[] {
   for (const b of blocks) {
     if (b.type === "heading" && b.depth >= 3) {
       const emoji = b.text.match(EMOJI)?.[1] ?? "";
-      cur = { title: b.text.replace(EMOJI, ""), blocks: [], text: "", image: "", links: [], emoji };
+      cur = { title: b.text.replace(EMOJI, ""), titleEm: emphOf(b.md ?? b.text).replace(EMOJI, ""), blocks: [], text: "", textEm: "", image: "", links: [], emoji };
       out.push(cur);
     } else if (cur) cur.blocks.push(b);
   }
-  for (const it of out) { it.text = plainOf(it.blocks.filter(b => b.type !== "image")).trim(); it.image = firstImage(it.blocks); it.links = linksIn(it.blocks); }
+  for (const it of out) { it.text = plainOf(it.blocks.filter(b => b.type !== "image")).trim(); it.textEm = emphOf(it.blocks.flatMap(b => b.type === "paragraph" ? [b.md] : []).join(" ")) || it.text; it.image = firstImage(it.blocks); it.links = linksIn(it.blocks); }
   return out;
 }
 
 export function cutPage(page: DocPage): PageCut {
   const blocks = page.blocks;
   const hasH2 = blocks.some(b => b.type === "heading" && b.depth <= 2);
-  const groups: { title: string; blocks: DocBlock[] }[] = [{ title: "", blocks: [] }];
+  const groups: { title: string; md: string; blocks: DocBlock[] }[] = [{ title: "", md: "", blocks: [] }];
   for (const b of blocks) {
     const split = hasH2 ? b.type === "heading" && b.depth <= 2 : b.type === "divider";
-    if (split) groups.push({ title: b.type === "heading" ? b.text : "", blocks: [] });
+    if (split) groups.push({ title: b.type === "heading" ? b.text : "", md: b.type === "heading" ? b.md ?? b.text : "", blocks: [] });
     else if (!(hasH2 && b.type === "divider" && !groups.at(-1)!.blocks.length)) groups.at(-1)!.blocks.push(b);
   }
   // Without H2s, the first divider-cut chunk is the intro only when it is short.
   let intro = groups[0].blocks;
   let rest = groups.slice(1);
-  if (!hasH2 && !rest.length) { const firstPara = intro.findIndex(b => b.type === "paragraph"); const head = intro.slice(0, Math.max(1, firstPara + 1)); rest = intro.length > head.length + 1 ? [{ title: "", blocks: intro.slice(head.length) }] : []; intro = rest.length ? head : intro; }
+  if (!hasH2 && !rest.length) { const firstPara = intro.findIndex(b => b.type === "paragraph"); const head = intro.slice(0, Math.max(1, firstPara + 1)); rest = intro.length > head.length + 1 ? [{ title: "", md: "", blocks: intro.slice(head.length) }] : []; intro = rest.length ? head : intro; }
   const anchors = new Set<string>();
   const sections = rest.map((g, index) => {
     const numbered = g.title.match(/^(\d{1,2})[.)]\s+(.+)$/);
@@ -64,7 +65,8 @@ export function cutPage(page: DocPage): PageCut {
     let desc = "";
     const first = body[0];
     if (first?.type === "paragraph" && first.text.length <= 200 && body.length > 1 && !first.links.length) { desc = first.text; body = body.slice(1); }
-    return { sid: sectionSid(page.ref, index, g.title), index, title, eyebrow: numbered ? numbered[1].padStart(2, "0") : "", desc, blocks: body, items: itemsOf(body), anchor: uniqueSlug(title || `section-${index + 1}`, anchors, `section-${index + 1}`) };
+    const titleEm = emphOf(g.md).replace(/^(\d{1,2})[.)]\s+/, "").replace(EMOJI, "").trim();
+    return { sid: sectionSid(page.ref, index, g.title), index, title, titleEm: titleEm.includes("**") ? titleEm : title, eyebrow: numbered ? numbered[1].padStart(2, "0") : "", desc, blocks: body, items: itemsOf(body), anchor: uniqueSlug(title || `section-${index + 1}`, anchors, `section-${index + 1}`) };
   });
   return { intro, sections };
 }
@@ -106,7 +108,35 @@ function shapeOf(blocks: DocBlock[]): Shape {
 
 // ---------- candidates ----------
 export type Candidate = { kind: LayoutKind; score: number; reason: string };
-export type BuildCtx = { page: DocPage; source: DocSource; href: (ref: string) => string; position: number; total: number; images: (src: string) => string; seed?: number };
+export type BuildCtx = { page: DocPage; source: DocSource; href: (ref: string) => string; position: number; total: number; images: (src: string) => string; seed?: number; landing?: boolean };
+
+// ---- source text that does not belong on an intro page as it is ----
+// A code block of commands with `# comment` lines → one item per comment (title) and its commands.
+export function codeItems(code: string): { title: string; body: string }[] {
+  const out: { title: string; body: string[] }[] = [];
+  for (const line of code.split("\n")) {
+    const comment = line.match(/^\s*(?:#|\/\/)(?!!)\s?(.*)$/);
+    if (comment && comment[1].trim()) out.push({ title: comment[1].trim().replace(/^[-–—:]\s*/, ""), body: [] });
+    else if (line.trim() && out.length) out.at(-1)!.body.push(line);
+  }
+  return out.filter(g => g.body.length).map(g => ({ title: g.title.charAt(0).toUpperCase() + g.title.slice(1), body: g.body.join("\n") }));
+}
+const isTree = (code: string) => /[├└│]──|^\s*[|`]--/m.test(code);
+// The top entries of a folder tree, with their trailing comments: "scripts/ — helper scripts".
+function treeEntries(code: string): string[] {
+  return code.split("\n").flatMap(line => {
+    const m = line.match(/^[├└]──\s+(\S+)\s*(?:#\s*(.*))?$/) ?? line.match(/^[|`]--\s+(\S+)\s*(?:#\s*(.*))?$/);
+    return m ? [`${m[1]}${m[2] ? ` — ${m[2].trim()}` : ""}`] : [];
+  });
+}
+// The opening sentences of a section's text, as a short summary.
+function summaryOf(blocks: DocBlock[], max = 200): string {
+  const text = blocks.filter(b => b.type === "paragraph").map(b => (b as BlockOf<"paragraph">).md).join(" ");
+  const sentences = emphOf(text).split(/(?<=[.!?。]|[다요죠]\.)\s+/);
+  let out = "";
+  for (const sentence of sentences) { if ((out + " " + sentence).trim().length > max) break; out = `${out} ${sentence}`.trim(); }
+  return out || (emphOf(text).length > max ? `${emphOf(text).slice(0, max - 1)}…` : emphOf(text));
+}
 
 // Styles vary by section, but deterministically: the same document and seed give the same site;
 // "다른 배치 보기" changes only the seed.
@@ -117,9 +147,10 @@ const kw = (title: string, words: RegExp) => words.test(title.toLowerCase());
 const PRICE = /(₩|\$|€|원|\/\s*월|\/\s*mo|무료|free)/i;
 const YEAR = /^(19|20)\d{2}(\.\d{1,2})?\b/;
 const NUMBER_LEAD = /^\**\s*([+\-]?[\d][\d,.]*)\s*([%+]|[^\s\d*]{0,4})\**\s*(.*)$/;
-const listLead = (text: string) => { const m = text.match(/^\*\*(.+?)\*\*\s*[:：\-–—]?\s*(.*)$/) ?? text.match(/^([^:：]{1,40})[:：]\s+(.+)$/); return m ? { title: m[1].trim(), body: m[2].trim() } : { title: text, body: "" }; };
+// "**Title** body", "Title: body" or "Title — body" → title and body.
+const listLead = (text: string) => { const m = text.match(/^\*\*(.+?)\*\*\s*[:：\-–—]?\s*(.*)$/) ?? text.match(/^([^:：]{1,40})[:：]\s+(.+)$/) ?? text.match(/^(.{1,48}?)\s+[—–-]{1,2}\s+(.+)$/); return m ? { title: m[1].trim(), body: m[2].trim() } : { title: text, body: "" }; };
 
-export function candidatesFor(section: Section, ctx: Pick<BuildCtx, "position" | "total">): Candidate[] {
+export function candidatesFor(section: Section, ctx: Pick<BuildCtx, "position" | "total" | "landing">): Candidate[] {
   const s = shapeOf(section.blocks), items = section.items, title = section.title;
   const out: Candidate[] = [];
   const add = (kind: LayoutKind, score: number, reason: string) => { if (score > 0) out.push({ kind, score, reason }); };
@@ -188,17 +219,26 @@ export function candidatesFor(section: Section, ctx: Pick<BuildCtx, "position" |
   if (notice && s.n <= 3 && /이벤트|할인|세일|마감|오픈|모집|선착순|기간|무료|event|sale|launch|until|\d{1,2}[./월]\s?\d{1,2}/i.test(`${notice.title} ${notice.text} ${plainOf(notice.children)}`)) add("promo", .9, "기간 · 이벤트 콜아웃 → 이벤트 띠");
   // Columns written side by side → a layout with one cell per column.
   if (s.columns[0] && s.columns[0].columns.length >= 2 && s.n <= 3) add("section", .9, `열 ${s.columns[0].columns.length}개 → 나란히 칸 레이아웃`);
+  // A list of links ("Related", "Docs", "See also") → link cards that open each page.
+  const linkedItems = listItems.filter(i => linksFromMd(i.md).length > 0).length;
+  if (list && listItems.length >= 2 && linkedItems / listItems.length >= .6 && listItems.every(i => i.text.length <= 160) && s.paras <= 1) add("cards", .87, `링크 ${linkedItems}개 → 눌러서 이동하는 링크 카드`);
   // Child pages and databases
   if (s.dbs.length) add("board", .9, "데이터베이스 → 목록");
   if (s.pages.length >= 2) add("cards", .86, `하위 페이지 ${s.pages.length}개 → 페이지 카드`);
   // Callout / CTA / code
   if (s.callouts.length && s.n <= 2 && !onlyItems) add("callout", .85, "콜아웃 → 강조 박스");
-  if (s.codes.length && s.n <= 3 && !onlyItems) add("code", .8, "코드 블록 → 코드");
+  // On an intro page, source text is turned into intro sections; elsewhere code stays code.
+  const groups = s.codes.flatMap(c => codeItems(c.code));
+  if (ctx.landing) {
+    if (groups.length >= 2 && !onlyItems) add("cards", .88, `주석 달린 명령 ${groups.length}개 → 기능 카드 · 명령은 자세히 보기에`);
+    if (s.codes.length || s.tables.length > 0 && s.tables[0].rows.length > 6 || s.text > 600 || (onlyItems && avgItemText > 300)) add("brief", .7, "긴 원문 → 요약 · 핵심 포인트 · 자세히 보기");
+    if (s.codes.length && s.n <= 3 && !onlyItems) add("code", .3, "코드 블록 그대로");
+  } else if (s.codes.length && s.n <= 3 && !onlyItems) add("code", .8, "코드 블록 → 코드");
   const nearEnd = ctx.position >= ctx.total - 2;
   if (s.linkLines >= 1 && s.links.length <= 2 && s.text <= 260 && !onlyItems && !s.images.length && !s.lists.length && !s.tables.length) add("cta", nearEnd || kw(title, /문의|연락|시작|신청|contact|start|join|가입|상담/) ? .86 : .62, "짧은 글 + 링크 → 가입 · 문의 유도");
   if (kw(title, /문의|연락|contact|상담/) && !onlyItems && s.text <= 400 && !map && !address) add("cta", .8, "제목이 문의예요");
   // Prose is always possible and wins when nothing else is sure.
-  add("prose", .5, "글 본문 그대로");
+  add("prose", ctx.landing ? .45 : .5, "글 본문 그대로");
   return out.sort((a, b) => b.score - a.score).filter((c, i, all) => all.findIndex(x => x.kind === c.kind) === i);
 }
 
@@ -224,7 +264,9 @@ export function blockNode(kind: string, content: Config, preset?: string): Layou
   const node = newLayoutNode(kind as LayoutKind);
   return { ...node, block: fit(spec, { ...spec.defaults(), ...presetConfig, ...content }) };
 }
-const head = (s: Section) => ({ eyebrow: s.eyebrow, title: s.title, desc: s.desc, more: "" });
+// Emphasis markers must not be cut in half: a title too long keeps its words and drops the markers.
+const cutEm = (text: string, max: number) => text.length <= max ? text : cut(text.replace(/\*\*(.+?)\*\*/g, "$1"), max);
+const head = (s: Section) => ({ eyebrow: s.eyebrow, title: cutEm(s.titleEm, 80), desc: s.desc, more: "" });
 const img = (ctx: BuildCtx, src: string) => { const real = ctx.images(src); return validImageData(real) ? real : ""; };
 const itemBody = (it: Item) => oneLine(it.text);
 
@@ -245,6 +287,9 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
   const pick = <T,>(options: readonly T[]) => pickFor(section.sid, ctx.seed, options);
   const links: Record<string, string> = {};
   const link = (key: string, href: string | undefined) => { const t = href ? linkTarget(href, ctx) : ""; if (t) links[key] = t; };
+  // Long or technical source text behind a part, opened as a modal ("자세히 보기").
+  const details: Record<string, string> = {};
+  const detail = (key: string, md: string) => { if (md.trim()) details[key] = md.slice(0, 20000); };
   let node: LayoutNode;
   switch (kind) {
     case "faq": {
@@ -257,7 +302,7 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
       const rows = items.length >= 2
         ? items.map((it, i) => { const y = it.title.match(YEAR)?.[0]; return { label: y ?? `STEP ${String(i + 1).padStart(2, "0")}`, title: y ? it.title.slice(y.length).replace(/^[\s.:–—-]+/, "") || it.title : it.title.replace(/^(step|단계)?\s*\d{1,2}[.)]?\s*/i, ""), body: itemBody(it), icon: "" }; })
         : (list?.items ?? []).map((li, i) => { const y = li.text.match(YEAR)?.[0]; const lead = listLead(y ? li.text.slice(y.length).replace(/^[\s.:–—-]+/, "") : li.text); return { label: y ?? `STEP ${String(i + 1).padStart(2, "0")}`, title: lead.title, body: lead.body || plainOf(li.children), icon: "" }; });
-      node = blockNode("steps", { ...head(section), items: rows, icons: false }, yearly ? "years" : pick(rows.length <= 4 ? ["row", "cards", "timeline"] : ["timeline", "cards"]));
+      node = blockNode("steps", { ...head(section), items: rows, icons: false }, yearly ? "years" : rows.length <= 4 ? pick(["row", "cards", "timeline"]) : rows.length <= 8 ? pick(["cards", "timeline"]) : "timeline");
       if (yearly) node = { ...node, block: { ...node.block, eyebrow: section.eyebrow || "HISTORY", title: section.title || "걸어온 길" } };
       break;
     }
@@ -365,11 +410,24 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
         cards = pages.map(p => { const target = ctx.source.pages[p.ref]; const first = target?.blocks.find((b): b is BlockOf<"paragraph"> => b.type === "paragraph"); return { title: cut(`${p.icon ? `${p.icon} ` : ""}${p.title}`, 60), text: cut(oneLine(first?.text ?? ""), 160), tag: "", value: "", icon: "", image: img(ctx, target?.cover || (target ? firstImage(target.blocks) : "")) }; });
         pages.forEach((p, i) => link(`card:${i}`, `page:${p.ref}`));
       } else if (items.length >= 2) {
-        cards = items.map(it => ({ title: cut(`${it.emoji ? `${it.emoji} ` : ""}${it.title}`, 60), text: cut(itemBody(it), 160), tag: "", value: "", icon: "", image: img(ctx, it.image) }));
+        cards = items.map(it => ({ title: cutEm(`${it.emoji ? `${it.emoji} ` : ""}${it.titleEm}`, 60), text: cutEm(oneLine(it.textEm), 160), tag: "", value: "", icon: "", image: img(ctx, it.image) }));
         items.forEach((it, i) => link(`card:${i}`, it.links[0]?.href));
       } else if (list) {
-        cards = list.items.map(li => { const lead = listLead(li.text); return { title: cut(lead.title, 60), text: cut(lead.body || plainOf(li.children), 160), tag: "", value: "", icon: "", image: "" }; });
+        cards = list.items.map(li => {
+          const first = linksFromMd(li.md)[0];
+          // "[Guide](guide.md) — how to start": the link text is the title, the rest explains it.
+          const lead = first && li.text.startsWith(first.text) ? { title: first.text, body: li.text.slice(first.text.length).replace(/^[\s:：—–-]+/, "") } : listLead(li.text);
+          return { title: cut(lead.title, 60), text: cut(lead.body || plainOf(li.children), 160), tag: "", value: "", icon: "", image: "" };
+        });
+        list.items.forEach((li, i) => link(`card:${i}`, linksFromMd(li.md)[0]?.href));
+      } else if (s.codes.length) {
+        // Commands with comments: each comment is a feature, its exact commands wait in the card's modal.
+        const groups = s.codes.flatMap(c => codeItems(c.code).map(g => ({ ...g, lang: c.lang || "bash" })));
+        cards = groups.map(g => ({ title: cut(g.title, 60), text: cut(g.body.split("\n")[0].trim(), 160), tag: "", value: "", icon: "", image: "" }));
+        groups.forEach((g, i) => detail(`card:${i}`, `### ${g.title}\n\n\`\`\`${g.lang}\n${g.body}\n\`\`\``));
       }
+      // A card whose source runs longer than the card shows (or holds code, lists, tables) opens the rest.
+      if (items.length >= 2 && !(pages.length >= 2)) items.forEach((it, i) => { if (it.text.length > 160 || it.blocks.some(b => b.type === "code" || b.type === "list" || b.type === "table")) detail(`card:${i}`, `### ${it.title}\n\n${sectionMarkdown(it.blocks, ctx)}`); });
       const withImages = cards.filter(c => c.image).length;
       const n = cards.length;
       const columns = n === 2 || n === 4 ? n : n >= 5 && n <= 6 ? 3 : Math.min(4, Math.max(1, n));
@@ -378,7 +436,7 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
       const look = withImages ? pick(n > 6 ? ["slider", "grid", "stagger"] : n >= 3 ? ["grid", "stagger", "overlay"] : ["grid", "overlay"])
         : pick(cards.some(c => c.text.length > 110) ? ["list", "grid"] : ["grid", "grid", "list"]);
       const preset = cardsPresets.find(p => p.key === look)?.config ?? {};
-      node = { ...newLayoutNode("cards"), cards: { ...withCardsDefaults(undefined), ...preset, eyebrow: cut(section.eyebrow, 40), title: cut(section.title, 80), desc: cut(section.desc, 200), more: "",
+      node = { ...newLayoutNode("cards"), cards: { ...withCardsDefaults(undefined), ...preset, eyebrow: cut(section.eyebrow, 40), title: cutEm(section.titleEm, 80), desc: cut(section.desc, 200), more: "",
         headAlign: pick(n > 3 ? ["split", "start", "center"] : ["start", "center"]), columns: look === "list" ? 1 : look === "slider" ? Math.min(4, Math.max(3, columns)) : columns, mobileMode: look === "slider" || n > 4 ? "swipe" : "stack",
         media: withImages ? (look === "overlay" ? "background" : look === "list" ? "left" : "top") : "none", card: withImages ? "none" : pick(["subtle", "outline"]), meta: false, items: cards.slice(0, 12) } };
       break;
@@ -413,13 +471,25 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
       }
       break;
     }
+    case "brief": {
+      // An intro section for source text: summary, key points, and the full text in a modal.
+      const tree = s.codes.find(c => isTree(c.code));
+      const groups = s.codes.flatMap(c => codeItems(c.code));
+      const points = (tree ? treeEntries(tree.code) : groups.length ? groups.map(g => g.title) : items.length ? items.map(i => i.titleEm) : (list?.items ?? []).map(i => emphOf(i.md || i.text)))
+        .map(p => oneLine(p)).filter(p => p.length > 0 && p.length <= 90).slice(0, 5);
+      const summary = section.desc ? section.desc : summaryOf(section.blocks);
+      node = blockNode("brief", { ...head(section), desc: cutEm(summary, 200), points: points.map(label => ({ label })), cta: "자세히 보기" }, pick(["split", "split", "center", "card"]));
+      if (!tree && !groups.length && !items.length) (list?.items ?? []).slice(0, 5).forEach((li, i) => link(`points:${i}`, linksFromMd(li.md)[0]?.href));
+      detail("cta", `### ${section.title}\n\n${sectionMarkdown(section.blocks, ctx)}`);
+      break;
+    }
     default: {
       const long = plainOf(section.blocks).length > 1600;
       node = blockNode("prose", { ...head(section), md: sectionMarkdown(section.blocks, ctx) }, long ? pick(["article", "two"]) : pick(["article", "wide", "article"]));
       if (!section.title) node = { ...node, block: { ...node.block, title: "", desc: "" } };
     }
   }
-  return { ...node, name: section.title ? cut(section.title, 40) : node.name, src: { id: section.sid }, anchor: section.anchor, ...(Object.keys(links).length ? { links } : {}) };
+  return { ...node, name: section.title ? cut(section.title, 40) : node.name, src: { id: section.sid }, anchor: section.anchor, ...(Object.keys(links).length ? { links } : {}), ...(Object.keys(details).length ? { details } : {}) };
 }
 
 // ---------- pages ----------
@@ -429,7 +499,8 @@ export type BuildOptions = {
   // Kinds an AI pass suggested; used when they are among the rule candidates.
   suggested?: Record<string, string>;
   // Copy an AI pass suggested for empty spots (page ref → hero eyebrow / summary).
-  copy?: Record<string, { eyebrow?: string; summary?: string }>;
+  // `highlight` is the phrase of the page title to draw in 포인트 when the document stresses none.
+  copy?: Record<string, { eyebrow?: string; summary?: string; highlight?: string }>;
   images?: (src: string) => string;
   menu?: "overlay" | "expand";
   // "다른 배치 보기": another seed draws other styles for the same document.
@@ -455,20 +526,34 @@ export function pageKindOf(page: DocPage, source: DocSource): PageKind {
   // A page whose sections mostly land on real blocks reads as a landing page; otherwise a document.
   const { sections } = cutPage(page);
   if (sections.length >= 3) {
-    const sure = sections.filter(sec => (candidatesFor(sec, { position: sec.index, total: sections.length })[0]?.score ?? 0) >= .75).length;
+    // Code blocks read as documentation, not as an intro page.
+    const sure = sections.filter(sec => { const top = candidatesFor(sec, { position: sec.index, total: sections.length })[0]; return !!top && top.kind !== "code" && top.score >= .75; }).length;
     if (sure / sections.length >= .6) return "landing";
   }
   return "doc";
 }
 
 const SURFACES: SectionSurface[] = ["surface", "subtle"];
+function numbered(node: LayoutNode, label: string): LayoutNode {
+  if (node.cards && !node.cards.eyebrow && node.cards.title) return { ...node, cards: { ...node.cards, eyebrow: label } };
+  if (node.block && typeof node.block.eyebrow === "string" && !node.block.eyebrow && typeof node.block.title === "string" && node.block.title && node.kind !== "promo") return { ...node, block: { ...node.block, eyebrow: label } };
+  return node;
+}
 function paint(node: LayoutNode, surface: SectionSurface) {
   if (node.block && typeof node.block.surface === "string") return { ...node, block: { ...node.block, surface } };
   if (node.cards) return { ...node, cards: { ...node.cards, surface: surface as never } };
   return node;
 }
 
-function heroOf(page: DocPage, intro: DocBlock[], ctx: BuildCtx, opts: BuildOptions, siteName: string): { nodes: LayoutNode[] } {
+// The hero title with its 포인트 words: the document's own emphasis, else the AI's chosen phrase.
+function heroTitle(page: DocPage, highlight?: string): string {
+  if (page.titleEm?.includes("**")) return page.titleEm;
+  const phrase = highlight?.trim();
+  if (!phrase || phrase === page.title.trim() || !page.title.includes(phrase)) return page.title;
+  return page.title.replace(phrase, `**${phrase}**`);
+}
+
+function heroOf(page: DocPage, intro: DocBlock[], ctx: BuildCtx, opts: BuildOptions, siteName: string, firstAnchor = "", keywords: string[] = []): { nodes: LayoutNode[] } {
   const para = intro.find((b): b is BlockOf<"paragraph"> => b.type === "paragraph" && !(b.links.length === 1 && b.links[0].text === b.text));
   const linkLines = intro.flatMap(b => b.type === "paragraph" ? b.links : []).slice(0, 2);
   const image = img(ctx, page.cover || firstImage(intro));
@@ -479,17 +564,25 @@ function heroOf(page: DocPage, intro: DocBlock[], ctx: BuildCtx, opts: BuildOpti
   // Variants by what the page has: a cover → copy over the photo; an inline image → split; none →
   // big type on the neutral page, or a full 베이스 band with the title in 메인 (ai_surfer_club).
   const pick = <T,>(options: readonly T[]) => pickFor(`${page.ref}:hero`, ctx.seed, options);
-  const look = page.cover && image ? "overlay" : image ? "split" : pick(["text", "color", "color"]);
-  const config = { ...hero, layout: look, media: "image", image, height: look === "overlay" || look === "color" ? "screen" : look === "split" ? "large" : "medium", mobileHeight: look === "text" ? "medium" : "large",
-    align: look === "color" ? "center" : look === "overlay" ? pick(["start", "center"]) : "start", scrim: pick(["gradient", "solid"]), mediaFirst: pick([true, false]),
-    surface: look === "color" ? "secondary" : look === "split" ? pick(["surface", "subtle", "secondary"]) : pick(["surface", "subtle"]), eyebrow: cut(page.meta.eyebrow ?? ai?.eyebrow ?? (page.title !== siteName ? siteName : ""), 40), title: cut(page.meta.headline ?? page.title, 80), body: cut(oneLine(page.meta.description ?? body), 200),
-    primary: cut(linkLines[0]?.text ?? "", 24), secondary: cut(linkLines[1]?.text ?? "", 24), slides: 1, nav: "none", card: false, ticker: false } as typeof hero;
+  const look = page.cover && image ? "overlay" : image ? "split" : "color";
+  const config = { ...hero, layout: look, media: "image", image, height: look === "split" ? "large" : "screen", mobileHeight: "large",
+    align: look === "split" ? "start" : pick(["start", "center"]), scrim: pick(["gradient", "solid"]), mediaFirst: pick([true, false]),
+    surface: look === "color" ? "secondary" : look === "split" ? pick(["secondary", "secondary", "subtle"]) : "surface",
+    mark: "none", eyebrow: cut(page.meta.eyebrow ?? ai?.eyebrow ?? (page.title !== siteName ? siteName : ""), 40), title: cutEm(page.meta.headline ?? heroTitle(page, ai?.highlight), 80), body: cutEm(oneLine(page.meta.description ?? (para ? emphOf(para.md) : body)), 200),
+    primary: cut(linkLines[0]?.text ?? (firstAnchor ? "둘러보기" : ""), 24), secondary: cut(linkLines[1]?.text ?? "", 24), slides: 1, nav: "none", card: false, ticker: false } as typeof hero;
   const links: Record<string, string> = {};
+  // Without a link of its own, the hero's one filled 포인트 button leads into the page.
+  if (!linkLines[0] && firstAnchor) links.primary = `#${firstAnchor}`;
   if (linkLines[0]) { const t = linkTarget(linkLines[0].href, ctx); if (t) links.primary = t; }
   if (linkLines[1]) { const t = linkTarget(linkLines[1].href, ctx); if (t) links.secondary = t; }
   const nodes: LayoutNode[] = [];
-  if (callout) nodes.push({ ...blockNode("ticker", { label: callout.icon || "공지", items: [{ text: oneLine(callout.text || callout.title), date: "" }], more: "" }), name: "공지 한 줄", src: { id: `${pid(page.ref)}:notice` } });
-  nodes.push({ ...newLayoutNode("hero"), name: "첫 화면", hero: config, src: { id: `${pid(page.ref)}:hero` }, ...(Object.keys(links).length ? { links } : {}) });
+  // The hero's own emphasis besides the title: a notice card for a callout, else keywords running
+  // along its foot (the page's sections), so the band says more than its title.
+  const ticker = keywords.length >= 4 && !callout && look !== "split" ? keywords.join(", ").slice(0, 160).replace(/,[^,]*$/, "") : "";
+  const extra: Partial<typeof config> = callout ? { card: true, texts: { cardTitle: cut(oneLine(callout.title || callout.icon || "공지"), 60), cardText: cut(oneLine(callout.text), 120), cardDate: "" } }
+    : ticker && pick([true, true, false]) ? { ticker: true, texts: { ticker } } : {};
+  const heroConfig = { ...config, ...extra };
+  nodes.push({ ...newLayoutNode("hero"), name: "첫 화면", hero: heroConfig, src: { id: `${pid(page.ref)}:hero` }, ...(Object.keys(links).length ? { links } : {}) });
   // Intro text beyond the first paragraph is kept as a short prose section after the hero.
   const used = new Set<DocBlock>([para, callout].filter(Boolean) as DocBlock[]);
   // A table of contents (a list of in-page links only) is left out: the site has its own menu.
@@ -507,7 +600,7 @@ function docPageNode(page: DocPage, ctx: BuildCtx, nav: SiteNav, kind: PageKind)
   const metaOf = (re: RegExp) => Object.entries(page.meta).find(([k]) => re.test(k))?.[1] ?? "";
   const meta = [metaOf(/^(date|날짜|일자|작성일|게시일|created|published)/).slice(0, 10).replace(/-/g, "."), metaOf(/^(tags?|태그|분류|카테고리|category)/)].filter(Boolean).join(" · ");
   const detail = kind === "detail";
-  const node = blockNode("docpage", { eyebrow: page.meta.category ?? "", title: page.title, desc: page.meta.description ?? page.meta.summary ?? "", meta: detail ? meta : "", cover: img(ctx, page.cover), md: sectionMarkdown(page.blocks, ctx),
+  const node = blockNode("docpage", { eyebrow: page.meta.category ?? "", title: cutEm(page.titleEm ?? page.title, 120), desc: page.meta.description ?? page.meta.summary ?? "", meta: detail ? meta : "", cover: img(ctx, page.cover), md: sectionMarkdown(page.blocks, ctx),
     nav: detail ? [] : siblings.map(n => ({ label: n.label, depth: String(Math.min(2, n.depth)) })), current: Math.max(0, at), prev: at > 0 ? siblings[at - 1].label : "", next: at >= 0 && at < siblings.length - 1 ? siblings[at + 1].label : "",
     sidebar: !detail && siblings.length > 1, toc: !detail && (page.blocks.filter(b => b.type === "heading").length >= 3), coverWide: !!page.cover }, detail ? "article" : "guide");
   const links: Record<string, string> = {};
@@ -591,13 +684,20 @@ export function buildSite(source: DocSource, opts: BuildOptions = {}): SiteDocum
     const nodes: LayoutNode[] = [];
     if (kind === "landing" || kind === "list") {
       const { intro, sections } = cutPage(page);
-      if (kind === "landing") nodes.push(...heroOf(page, intro, ctxFor(page, -1, sections.length), opts, siteName).nodes);
+      const keywords = sections.map(sec => oneLine(sec.title)).filter(t => t && t.length <= 28);
+      if (kind === "landing") {
+        const heroNodes = heroOf(page, intro, ctxFor(page, -1, sections.length), opts, siteName, sections[0]?.anchor, keywords).nodes;
+        nodes.push(...heroNodes);
+        // Right under the hero, when it runs no ticker: the page's topics as a running 베이스 band.
+        const hero = heroNodes.find(nd => nd.kind === "hero")?.hero;
+        if (keywords.length >= 5 && !hero?.ticker && pickFor(`${ref}:band`, opts.seed, [true, false])) nodes.push({ ...blockNode("marquee", { eyebrow: "", title: "", items: keywords.slice(0, 12).map(text => ({ text, image: "" })) }, "band"), name: "키워드 띠", src: { id: `${pid(ref)}:band` } });
+      }
       else nodes.push({ ...blockNode("subhero", { title: page.title, desc: page.meta.description ?? oneLine((intro.find(b => b.type === "paragraph") as BlockOf<"paragraph"> | undefined)?.text ?? ""), path: navFor(ref).map(n => n.label).slice(0, 3).join(" > "), crumbs: true, showTabs: false, tabs: [{ label: page.title }], bg: page.cover ? "image" : "color", image: img(ctxFor(page, 0, 0), page.cover), align: "center", height: 300 }, page.cover ? "image" : "color"), name: "페이지 제목", src: { id: `${pid(ref)}:title` } });
       // A list page with no H2 still shows its database or child pages.
-      const parts = sections.length ? sections : intro.some(b => b.type === "database" || b.type === "page") ? [{ sid: sectionSid(ref, 0, ""), index: 0, title: "", eyebrow: "", desc: "", blocks: intro.filter(b => b.type === "database" || b.type === "page"), items: [], anchor: "list" }] : [];
+      const parts = sections.length ? sections : intro.some(b => b.type === "database" || b.type === "page") ? [{ sid: sectionSid(ref, 0, ""), index: 0, title: "", titleEm: "", eyebrow: "", desc: "", blocks: intro.filter(b => b.type === "database" || b.type === "page"), items: [], anchor: "list" }] : [];
       let bodyIndex = 0;
       for (const section of parts) {
-        const ctx = ctxFor(page, section.index, parts.length);
+        const ctx = { ...ctxFor(page, section.index, parts.length), landing: kind === "landing" };
         const k = pickKind(section, ctx, opts);
         let node = buildSection(section, k, ctx);
         if (opts.overrides?.[section.sid]) node = { ...node, src: { id: section.sid, kind: opts.overrides[section.sid] } };
@@ -608,7 +708,17 @@ export function buildSite(source: DocSource, opts: BuildOptions = {}): SiteDocum
         const own = ["cta", "marquee", "promo", "section"].includes(k) || node.block?.surface === "inverse" || node.block?.surface === "secondary";
         const baseBand = parts.length >= 4 && section.index === Math.floor(parts.length / 2) && ["cards", "steps", "reviews", "faq", "split", "stats", "quote", "tabs", "team"].includes(k);
         node = own ? node : baseBand ? paint(node, "secondary") : paint(node, SURFACES[bodyIndex++ % 2]);
+        // Small 포인트 marks: a section without an eyebrow of its own is numbered (01, 02 …).
+        node = numbered(node, String(section.index + 1).padStart(2, "0"));
         nodes.push(node);
+      }
+      // Closing band: a page that ends without a call to action gets one, on 베이스 with a 포인트
+      // button to where the source lives (the repository) and, when there is one, the install section.
+      if (kind === "landing" && ref === source.root && source.homepage && !nodes.some(nd => nd.kind === "cta")) {
+        const install = parts.find(p => /install|설치|getting started|시작|quick ?start/i.test(p.title));
+        nodes.push({ ...newLayoutNode("cta"), name: "가입 · 문의 유도", src: { id: `${pid(ref)}:closing` },
+          cta: { ...withCtaDefaults(undefined), layout: "center", surface: "secondary", eyebrow: "", title: cut(siteName, 80), text: cut(oneLine(page.meta.description ?? (intro.find(b => b.type === "paragraph") as BlockOf<"paragraph"> | undefined)?.text ?? ""), 200), primary: "GitHub에서 보기", secondary: install ? cut(install.title, 24) : "", contacts: [], countdown: false, image: "" },
+          links: { primary: source.homepage, ...(install ? { secondary: `#${install.anchor}` } : {}) } });
       }
       if (ref === source.root && !navItems.length) oneSiteMenu = parts.filter(p => p.title).slice(0, 7).map(p => ({ label: p.title, href: `#${p.anchor}`, children: [] }));
     } else {

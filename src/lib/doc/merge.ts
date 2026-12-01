@@ -30,6 +30,8 @@ function mergeNode(old: LayoutNode, next: LayoutNode): LayoutNode {
   const merged: LayoutNode = { ...old, name: next.name, src: next.src, anchor: next.anchor, links: { ...kept, ...next.links } };
   if (!Object.keys(merged.links ?? {}).length) delete merged.links;
   if (!merged.anchor) delete merged.anchor;
+  // Detail text comes from the document like the rest of the words.
+  if (next.details) merged.details = next.details; else delete merged.details;
   const spec = specOf(old.kind);
   if (spec && old.block && next.block) {
     const content = allFields(spec).filter(f => ["text", "list", "image"].includes(f.type)).map(f => f.key);

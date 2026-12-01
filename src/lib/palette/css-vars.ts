@@ -114,10 +114,13 @@ export function placementCssVariables(tokens: PaletteTokens): Record<string, str
   const cta = readable(accent) ? accent : primary;
   // Big text on a 베이스 band is 메인 when it holds 3:1 there (large-text minimum); otherwise the band's own text color.
   const baseTitle = contrastRatio(tokens.core.primary, tokens.core.secondary) >= 3 ? tokens.core.primary : tokens.core.onSecondary;
+  // Emphasized words on a 베이스 band are 포인트 when it holds 3:1 there; otherwise the band's title color.
+  const baseEm = contrastRatio(tokens.core.accent, tokens.core.secondary) >= 3 ? tokens.core.accent : baseTitle;
   return {
     "--color-cta-default": cta.default, "--color-cta-hover": cta.hover, "--color-cta-pressed": cta.pressed,
     "--color-cta-on": cta.on, "--color-cta-on-hover": cta.onHover, "--color-cta-on-pressed": cta.onPressed,
     "--color-base-title": baseTitle,
+    "--color-base-em": baseEm,
     // Page titles on the neutral page: 메인, moved only as far as needed to read at 4.5:1.
     "--color-title": tokens.text.link,
   };

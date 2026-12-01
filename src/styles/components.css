@@ -201,3 +201,6 @@
 /* Settings: collapsible item rows */
 .lb-item-title{min-width:0;padding:4px 6px;border:0;background:none;color:#5c5c68;font-size:12px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .lb-item-list{margin-top:6px}
+
+/* 포인트 on emphasized words (emphasis.tsx, Markdown **bold**): the surface decides the exact color. */
+.pt-em{font-style:normal;color:var(--sc-em,var(--color-accent-text,inherit))}

@@ -40,16 +40,19 @@ export type HeroConfig = {
   image: string;
   // cover fills the visual box and crops; contain keeps the whole image at its own ratio.
   imageFit: "cover" | "contain";
+  // A small 포인트 object off the copy (ai_surfer_club's "포인트·눈알 오브제", "포인트·햇살"): a
+  // point-colored orb or a cluster of dots. Not drawn over photos.
+  mark: "none" | "orb" | "dots";
 };
 
 export function defaultHero(): HeroConfig {
   return { layout: "overlay", media: "image", height: "screen", mobileHeight: "large", align: "start", scrim: "gradient", surface: "surface", accent: "primary", slides: 1, nav: "none",
     card: false, ticker: false, mediaFirst: true, eyebrow: "NEW SEASON", title: "브랜드의 첫 화면을 여기에", body: "무엇을 하는 곳인지 한두 문장으로 알려 주세요.", primary: "자세히 보기", secondary: "",
-    buttonRadius: 40, buttonColor: "auto", buttonStyle: "solid", image: "", imageFit: "cover", heightPx: 720, mobileHeightPx: 520 };
+    buttonRadius: 40, buttonColor: "auto", buttonStyle: "solid", image: "", imageFit: "cover", heightPx: 720, mobileHeightPx: 520, mark: "none" };
 }
 
 // Button design and images arrived after the first saved layouts, so older hero settings fill them in from the defaults.
-const laterKeys = ["buttonRadius", "buttonColor", "buttonStyle", "image", "imageFit", "heightPx", "mobileHeightPx"] as const;
+const laterKeys = ["buttonRadius", "buttonColor", "buttonStyle", "image", "imageFit", "heightPx", "mobileHeightPx", "mark"] as const;
 export function withHeroDefaults(config: Partial<HeroConfig> | undefined): HeroConfig {
   return { ...defaultHero(), ...config };
 }
@@ -68,8 +71,8 @@ export const heroPresets: HeroPreset[] = [
 
 export function applyHeroPreset(config: HeroConfig, preset: HeroPreset): HeroConfig {
   // Presets reshape structure and color, but keep the user's own copy, accent, button design and image.
-  const { eyebrow, title, body, primary, secondary, accent, buttonRadius, buttonColor, buttonStyle, image, imageFit } = config;
-  return { ...defaultHero(), ...preset.config, eyebrow, title, body, primary, secondary, accent, buttonRadius, buttonColor, buttonStyle, image, imageFit, texts: config.texts };
+  const { eyebrow, title, body, primary, secondary, accent, buttonRadius, buttonColor, buttonStyle, image, imageFit, mark } = config;
+  return { ...defaultHero(), ...preset.config, eyebrow, title, body, primary, secondary, accent, buttonRadius, buttonColor, buttonStyle, image, imageFit, mark, texts: config.texts };
 }
 
 const ratios: Record<Exclude<HeroHeight, "band" | "custom">, number> = { screen: 1, large: .8, medium: .6 };
@@ -97,7 +100,9 @@ export function heroColorVars(config: HeroConfig): Record<string, string> {
   // The title is 메인: readable 메인 on the neutral page, 메인 on a 베이스 band; the eyebrow is a small 포인트 mark.
   const title = onMedia ? fg : light ? "var(--color-title,currentColor)" : config.surface === "secondary" ? `var(--color-base-title,${fg})` : fg;
   const eyebrow = onMedia ? muted : light ? "var(--color-accent-text,var(--color-primary-default))" : config.surface === "secondary" ? `var(--color-base-title,${fg})` : muted;
-  return { "--hr-bg": bg, "--hr-fg": fg, "--hr-muted": muted, "--hr-line": line, "--hr-accent": button, "--hr-accent-on": buttonOn, "--hr-accent-chosen": chosen, "--hr-radius": `${config.buttonRadius}px`, "--hr-title": title, "--hr-eyebrow": eyebrow };
+  // Emphasized words in the title and copy are 포인트 (on a 베이스 band, only where it holds 3:1).
+  const em = light ? "var(--color-accent-text,var(--color-accent-default))" : config.surface === "secondary" && !onMedia ? "var(--color-base-em,var(--color-accent-default))" : "var(--color-accent-default)";
+  return { "--hr-bg": bg, "--hr-fg": fg, "--hr-muted": muted, "--hr-line": line, "--hr-accent": button, "--hr-accent-on": buttonOn, "--hr-accent-chosen": chosen, "--hr-radius": `${config.buttonRadius}px`, "--hr-title": title, "--hr-eyebrow": eyebrow, "--sc-em": em };
 }
 
 const options: { [K in keyof HeroConfig]?: readonly string[] } = {
@@ -113,6 +118,7 @@ const options: { [K in keyof HeroConfig]?: readonly string[] } = {
   buttonColor: ["auto", "primary", "secondary", "accent", "light", "dark"],
   buttonStyle: ["solid", "outline"],
   imageFit: ["cover", "contain"],
+  mark: ["none", "orb", "dots"],
 };
 const limits: [keyof HeroConfig, number][] = [["eyebrow", 40], ["title", 80], ["body", 200], ["primary", 24], ["secondary", 24]];
 export function validHeroConfig(value: unknown): value is HeroConfig {

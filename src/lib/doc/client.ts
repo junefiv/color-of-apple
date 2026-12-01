@@ -1,6 +1,7 @@
 "use client";
 
 import { unzipSync, strFromU8 } from "fflate";
+import TurndownService from "turndown";
 import { readImageFile } from "../image-data";
 import { BUNDLE_IMAGE, readBundle, readSingle, type BundleFile } from "./bundle";
 import { blobGithub, rawGithub, type GithubBundle } from "./github";
@@ -68,9 +69,31 @@ async function postJson<T>(url: string, body: unknown, headers: Record<string, s
   return data;
 }
 
+// A web page's main content as Markdown: scripts, menus, footers and forms go; links and images
+// become absolute; the page title becomes the H1.
+export function htmlToMarkdown(html: string, base: string): string {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const title = doc.querySelector('meta[property="og:title"]')?.getAttribute("content") || doc.querySelector("h1")?.textContent || doc.title || "";
+  const description = doc.querySelector('meta[name="description"], meta[property="og:description"]')?.getAttribute("content") ?? "";
+  doc.querySelectorAll("script, style, noscript, iframe, form, nav, footer, header, aside, svg, button, [role=navigation], [aria-hidden=true]").forEach(el => el.remove());
+  const main = doc.querySelector("main, article, [role=main], #content, .content, .markdown-body") ?? doc.body;
+  main.querySelectorAll<HTMLAnchorElement>("a[href]").forEach(a => { try { a.setAttribute("href", new URL(a.getAttribute("href")!, base).href); } catch { a.removeAttribute("href"); } });
+  main.querySelectorAll<HTMLImageElement>("img[src]").forEach(img => { try { img.setAttribute("src", new URL(img.getAttribute("src")!, base).href); } catch { img.remove(); } });
+  // The H1 becomes the page title, so it is not repeated in the body.
+  main.querySelector("h1")?.remove();
+  const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*" });
+  const NL = String.fromCharCode(10);
+  const body = turndown.turndown(main.innerHTML).replace(new RegExp(`${NL}{3,}`, "g"), NL + NL).trim();
+  return [`# ${title.trim() || new URL(base).hostname}`, description && !body.includes(description) ? description : "", body].filter(Boolean).join(NL + NL);
+}
+
 export async function importUrl(url: string): Promise<Imported> {
-  const reply = await postJson<{ text?: string; url?: string; github?: GithubBundle }>("/api/doc-to-web/fetch", { url });
+  const reply = await postJson<{ text?: string; url?: string; github?: GithubBundle; html?: string }>("/api/doc-to-web/fetch", { url });
   if (reply.github) return importGithub(reply.github, url);
+  if (reply.html !== undefined) {
+    const source = readSingle(htmlToMarkdown(reply.html, reply.url ?? url), "url");
+    return { source, images: new Map(), origin: { kind: "url", label: source.label, url } };
+  }
   const text = reply.text ?? "", raw = reply.url ?? url;
   const source = readSingle(text, "url");
   // Relative images in a raw file resolve against its address.
@@ -87,6 +110,7 @@ function importGithub(bundle: GithubBundle, url: string): Imported {
   const source = readBundle(bundle.files, { kind: "github", label: bundle.repo, images: used, root: bundle.start, keepFolders: true, external: path => blobGithub(bundle, path) });
   const images = new Map([...used].map(path => [path, rawGithub(bundle, path)]));
   if (/^readme/i.test(source.pages[source.root]?.title ?? "")) source.pages[source.root].title = bundle.repo;
+  source.homepage = `https://github.com/${bundle.owner}/${bundle.repo}`;
   return { source, images, origin: { kind: "github", label: `${bundle.owner}/${bundle.repo}`, url } };
 }
 

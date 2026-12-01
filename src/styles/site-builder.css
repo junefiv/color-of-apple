@@ -113,3 +113,9 @@
 .lb-preview .lb-artboard-title{pointer-events:none}
 .sp-undo{display:flex;align-items:center;gap:5px;margin:0 13px 8px;padding:6px 9px;border:1px dashed #d6d6df;border-radius:7px;background:#fff;color:#55555f;font:inherit;font-size:11.5px;cursor:pointer}
 .sp-undo:hover{background:#f4f4f8}
+.lb-preview-modal{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:32px;background:rgb(15 15 20/50%)}
+.lb-preview-modal .coa-modal-close{border:0;cursor:pointer}
+.lb-preview-hint{position:absolute;top:64px;left:50%;z-index:6;transform:translateX(-50%);padding:10px 16px;border-radius:999px;background:#26262e;color:#fff;font-size:12.5px;box-shadow:0 8px 24px rgb(0 0 0/20%)}
+.lb-preview :is([data-edit="cta"],[data-edit^="points"]){cursor:pointer}
+.lb-preview-hint{display:flex;align-items:center;gap:8px}
+.lb-preview-hint button{margin-left:4px;padding:4px 10px;border:0;border-radius:999px;background:#fff;color:#26262e;font:inherit;font-size:12px;font-weight:600;cursor:pointer}

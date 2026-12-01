@@ -28,7 +28,8 @@ function richMd(rich: Raw[] = []): string {
     let core = text.trim().replace(/([*_`[\]])/g, "\\$1");
     if (!core) return text;
     if (a.code) core = `\`${text.trim()}\``;
-    if (a.bold) core = `**${core}**`;
+    // Bold and background highlights are the writer's emphasis.
+    if (a.bold || /_background$/.test(a.color ?? "")) core = `**${core}**`;
     if (a.italic) core = `*${core}*`;
     if (a.strikethrough) core = `~~${core}~~`;
     const href = r.href ?? r.text?.link?.url;
@@ -87,7 +88,7 @@ function blocks(raw: RawNotionBlock[]): DocBlock[] {
       case "heading_1": case "heading_2": case "heading_3": {
         const depth = Number(b.type.slice(-1)) as 1 | 2 | 3;
         if (data.is_toggleable) out.push({ type: "toggle", summary: richText(data.rich_text).trim(), children: kids(), sid: bare(b.id) });
-        else out.push({ type: "heading", depth, text: richText(data.rich_text).trim(), sid: bare(b.id) });
+        else out.push({ type: "heading", depth, text: richText(data.rich_text).trim(), md: richMd(data.rich_text).trim(), sid: bare(b.id) });
         break;
       }
       case "bulleted_list_item": pushItem(false, item(null)); break;

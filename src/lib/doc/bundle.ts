@@ -1,5 +1,5 @@
 import { parseMarkdown, decodeHref } from "./markdown";
-import { hashId, type BlockOf, type DbRow, type DbView, type DocBlock, type DocPage, type DocSource, type SourceKind } from "./types";
+import { emphOf, hashId, type BlockOf, type DbRow, type DbView, type DocBlock, type DocPage, type DocSource, type SourceKind } from "./types";
 
 // A folder of Markdown files (a zip, an Obsidian vault, a docs repo, Notion's "Markdown & CSV" export)
 // → one DocSource. Folders become the page tree: `A.md` + folder `A/` (Notion) and `A/index.md` or
@@ -25,7 +25,7 @@ export function normalizePath(path: string): string {
   }
   return parts.join("/");
 }
-const resolve = (from: string, href: string) => normalizePath(`${dirOf(from)}/${decodeHref(href)}`);
+const resolve = (from: string, href: string) => href.startsWith("/") ? normalizePath(decodeHref(href)) : normalizePath(`${dirOf(from)}/${decodeHref(href)}`);
 
 // Strips a single wrapping folder (zips usually hold one) and OS junk.
 function tidy(files: BundleFile[], keepFolders = false): BundleFile[] {
@@ -116,12 +116,13 @@ export function readBundle(input: BundleFile[], options: { kind?: SourceKind; la
     const { meta, blocks: raw } = parseMarkdown(file.text);
     let blocks = fixImages(raw, file.path);
     // The first H1 is the page title.
-    let title = meta.title ?? "";
+    let title = meta.title ?? "", titleEm = "";
     // A logo or badges may come first (READMEs), so only images and dividers may precede it.
     const h1 = blocks.findIndex(b => b.type === "heading" && b.depth === 1);
     if (h1 >= 0 && blocks.slice(0, h1).every(b => b.type === "image" || b.type === "divider")) {
       const head = blocks[h1] as BlockOf<"heading">;
-      title ||= head.text; blocks = [...blocks.slice(0, h1), ...blocks.slice(h1 + 1)];
+      if (!title) { title = head.text; if (head.md && emphOf(head.md).includes("**")) titleEm = emphOf(head.md); }
+      blocks = [...blocks.slice(0, h1), ...blocks.slice(h1 + 1)];
     }
     title ||= cleanName(isIndex(file.path) ? baseOf(dirOf(file.path)) || options.label || "홈" : stem(file.path));
     // Notion database rows start with "Property: value" lines.
@@ -133,7 +134,7 @@ export function readBundle(input: BundleFile[], options: { kind?: SourceKind; la
       }
     }
     const cover = meta.cover || meta.image || meta.banner || "";
-    pages[file.path] = { ref: file.path, title, icon: meta.icon ?? "", cover: cover && !/^(https?:|data:)/.test(cover) ? (usedImages.add(resolve(file.path, cover)), BUNDLE_IMAGE + resolve(file.path, cover)) : cover, meta, blocks, children: [] };
+    pages[file.path] = { ref: file.path, title, ...(titleEm ? { titleEm } : {}), icon: meta.icon ?? "", cover: cover && !/^(https?:|data:)/.test(cover) ? (usedImages.add(resolve(file.path, cover)), BUNDLE_IMAGE + resolve(file.path, cover)) : cover, meta, blocks, children: [] };
     const explicit = Number(meta.order ?? meta.nav_order ?? meta.weight ?? meta.sidebar_position);
     const prefix = Number(baseOf(isIndex(file.path) ? dirOf(file.path) : file.path).match(ORDER_PREFIX)?.[1]);
     order.set(file.path, Number.isFinite(explicit) ? explicit : Number.isFinite(prefix) ? prefix : 1000);
