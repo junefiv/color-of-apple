@@ -664,16 +664,16 @@ export const en: Copy = {
     guides: {
       ...extendedTokenDetails("en").guides,
       primary: {
-        role: "Main: big type and the subject. Use it for the most important actions and selections.",
-        uses: "Titles, main CTA buttons, active tabs, key icons, checked states",
+        role: "Main: titles, big type and menus. Also regular buttons and selected states.",
+        uses: "Page titles, big type on Base areas, menus and active tabs, regular buttons, checked states",
       },
       secondary: {
-        role: "Base: the color laid over wide areas. Not the page background, but heroes, section bands and cards.",
-        uses: "Hero and section backgrounds, card faces, supporting buttons",
+        role: "Base: the color laid wide, like a wall or backdrop: heroes, section bands, top bars, summary cards.",
+        uses: "Hero and section backgrounds, top bars, summary card faces",
       },
       accent: {
-        role: "Point: the smallest area and the strongest color, kept to 5–10% of the surface.",
-        uses: "CTA emphasis, short highlighted phrases, badges, small objects",
+        role: "Point: the smallest area and the strongest color. It fills the screen's one CTA and stays within 5–10% of the surface.",
+        uses: "The filled CTA button, short highlighted phrases, badges, small objects, light and highlights",
       },
       surface: {
         role: "The default surface content and components sit on.",

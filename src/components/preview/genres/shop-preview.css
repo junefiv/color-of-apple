@@ -150,9 +150,10 @@
 .shop-banner-copy { position:relative; z-index:2; display:flex; flex-direction:column; align-items:flex-start; max-width:58%; }
 .shop-banner h2 { font-size:30px; line-height:1.25; letter-spacing:-.04em; margin:2px 0 8px; }
 .shop-banner p { font-size:13px; opacity:.86; margin-bottom:20px; }
-.shop-banner-cta { display:inline-flex; align-items:center; gap:4px; margin-top:auto; height:38px; padding:0 14px 0 16px; border-radius:999px; background:var(--color-surface-default); color:var(--color-text-primary); font-weight:700; font-size:12px; box-shadow:0 4px 14px color-mix(in srgb,var(--color-text-primary) 14%,transparent); }
-.shop-banner-cta:hover { background:var(--color-surface-raised); transform:translateY(-1px); }
-.shop-banner-cta:active { transform:none; background:var(--color-neutral-pressed); }
+.shop-banner-cta { display:inline-flex; align-items:center; gap:4px; margin-top:auto; height:38px; padding:0 14px 0 16px; border-radius:999px; background:var(--color-cta-default); color:var(--color-cta-on); font-weight:700; font-size:12px; box-shadow:0 4px 14px color-mix(in srgb,var(--color-text-primary) 14%,transparent); }
+.shop-banner-cta:hover { background:var(--color-cta-hover); color:var(--color-cta-on-hover); transform:translateY(-1px); }
+.shop-banner-cta:active { transform:none; background:var(--color-cta-pressed); color:var(--color-cta-on-pressed); }
+.shop-banner-secondary h2 { color:var(--color-base-title); }
 .shop-banner-art { position:absolute; inset:0 0 0 auto; width:46%; }
 .shop-banner-tile { position:absolute; right:30px; bottom:-18px; width:170px; height:210px; border-radius:20px 20px 0 0; overflow:hidden; transform:rotate(-4deg); box-shadow:var(--shop-shadow); border:4px solid color-mix(in srgb,var(--color-surface-default) 70%,transparent); }
 .shop-banner-tile.is-back { right:170px; bottom:28px; width:110px; height:130px; border-radius:16px; transform:rotate(7deg); }
@@ -192,6 +193,7 @@
 .shop-nav-note { display:flex; align-items:center; gap:5px; margin-left:auto; padding-left:12px; flex-shrink:0; font-size:10px; color:var(--color-text-tertiary); }
 .shop-main { max-width:1240px; margin:0 auto; padding:24px 28px 56px; }
 .shop-section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.shop-section-head h1 { color:var(--color-title); }
 .shop-section-head h1,.shop-section-head h2 { font-size:19px; }
 .shop-page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin:6px 0 22px; }
 .shop-page-head h1 { font-size:26px; line-height:1.3; }

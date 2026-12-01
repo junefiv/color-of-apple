@@ -323,6 +323,12 @@
 .book-search-field input { cursor:text; }
 .book-search-field :is(select,input):focus-visible { box-shadow:none; }
 .book-search-btn { align-self:stretch; padding:0 20px; border-radius:var(--book-r); }
+/* The page's one filled CTA is 포인트 (ai_surfer_club: Join, GET TICKETS, SHOP NOW are filled in the point color). */
+.book-primary.book-search-btn { background:var(--color-cta-default); color:var(--color-cta-on); }
+.book-primary.book-search-btn:hover:not(:disabled) { background:var(--color-cta-hover); color:var(--color-cta-on-hover); }
+.book-primary.book-search-btn:active:not(:disabled) { background:var(--color-cta-pressed); color:var(--color-cta-on-pressed); }
+.book-hero h1 { color:var(--color-base-title); }
+.book-page-head h1 { color:var(--color-title); }
 .book-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
 .book-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-bottom:12px; margin-bottom:14px; border-bottom:1px solid var(--color-border-subtle); }
 .book-moods { display:flex; flex-wrap:wrap; align-items:center; gap:5px; color:var(--color-text-tertiary); }

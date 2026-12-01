@@ -200,7 +200,7 @@ function BudgetPreview({ mobile = false }: { mobile?: boolean }) {
           <span className="ledger-eyebrow">MY MONEY, MY PACE</span>
           <h1>{isKo ? copyTitle : copyTitleEn}</h1>
           <p>{isKo ? copyBody : copyBodyEn}</p>
-        </div>{!mobile && <button className="ledger-btn ledger-primary" onClick={openAdd}>
+        </div>{!mobile && <button className="ledger-btn ledger-primary ledger-cta" onClick={openAdd}>
           <Plus size={17} />{t("지출 기록", "Add expense")}</button>}</div>
       {view === "overview" && <>
         <div className="ledger-summary-grid">

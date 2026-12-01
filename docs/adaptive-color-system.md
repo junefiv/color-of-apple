@@ -39,14 +39,19 @@ The three role colors feed the same downstream pipeline as Soft Harmony through 
 
 Sample services and builder blocks map UI elements to roles as below. The rules merge ai_surfer_club's 넓게 / 크게 / 작게, the 60-30-10 proportion (obaidr1/color-theory-ui-skill), Radix Colors' step uses (app background 1–2, component backgrounds 3–5, borders 6–8, solid fills 9–10, text 11–12), Realtime Colors' "primary for main CTAs and sections", and ui-ux-pro-max's one-primary-CTA and contrast rules (text 4.5:1, UI parts and focus 3:1).
 
+ai_surfer_club labels the roles himself on three cards: 베이스 = "배경", "배경·벽", "상단 바·베이스 톤"; 메인 = "제목·3D 타이포", "제목·메뉴·버튼", "제목·컵"; 포인트 = "포인트·눈알 오브제", "포인트·햇살·역광", "포인트·제품 배경·버튼". In his other designs every filled CTA is the point color (Seoul Run "Join", Sound Waves "GET TICKETS", Sparking "SHOP NOW", Hear the Warmth, Velvet Mornings), while outline buttons use the main or ink color. The table follows those labels; where a UI needs more (body text, inputs, status), the other sources decide.
+
 | Element | Token | Why |
 | --- | --- | --- |
-| Page background | `--color-bg-canvas` (neutral) | The 60%: a readable neutral, never a brand fill |
-| Hero, key summary card, first banner, section band | `--color-secondary-default` + `--color-secondary-on`; supporting text `color-mix(on 72%, base)` | 베이스 is the widest colored area (the 30%) |
+| Page background | `--color-bg-canvas` (neutral) | The 60%: a readable neutral, so text and status colors keep working in both modes |
+| Hero, key summary card, first banner, section band | `--color-secondary-default` + `--color-secondary-on`; supporting text `color-mix(on 72%, base)` | 베이스 = 배경·벽: the widest colored area (the 30%) |
+| Big type on a 베이스 band (hero title, the summary figure) | `--color-base-title`: 메인 when it holds 3:1 on the base, else the base's on-color | 메인 = 제목 |
+| Page titles (h1) on the neutral page | `--color-title` (메인 made readable at 4.5:1) | 메인 = 제목 |
+| Section headings, body, muted text | `--color-text-primary` / `-secondary` / `-tertiary` | Brand colors are not body text |
 | Cards, panels, inputs | `--color-surface-*`, `--color-border-subtle` / `-default` | Neutral components keep the brand roles rare |
-| Headings, body, muted text | `--color-text-primary` / `-secondary` / `-tertiary` | Brand colors are not body text |
 | Links | `--color-link` (메인 made readable) | |
-| The one primary CTA per screen | `--color-primary-default` + `--color-primary-on`, hover / pressed | 메인 |
+| The screen's one filled CTA (hero search, the page's add button, the banner CTA) | `--color-cta-*`: 포인트 and its on-color in every state; 메인 when text cannot be read on the point | 포인트 = 버튼 (filled) |
+| Regular buttons (Save, Apply, dialogs) | `--color-primary-default` + `--color-primary-on`, hover / pressed | 메인 = 메뉴·버튼 |
 | Selected nav, tabs, segments, pagination | `--color-primary-selected` + `--color-primary-text` | A second cue (weight, indicator) as well as color |
 | Switches, checks, sliders, progress on neutral | `--color-primary-default` | Interactive 메인 |
 | Badges, counts, NEW / SALE tags, ratings, discount figures, small marks on a 베이스 band | `--color-accent-default` + `--color-accent-on`, or `--color-accent-subtle` + `--color-accent-text` | 포인트: the 10%, small and strongest |
