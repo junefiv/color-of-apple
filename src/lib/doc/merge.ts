@@ -1,7 +1,7 @@
 import { allFields, type Config } from "../block-schema";
 import { specOf } from "../blocks";
 import type { LayoutNode } from "../page-layout";
-import type { SiteDocument, SitePage } from "../site";
+import { syncNavMenu, type SiteDocument, type SitePage } from "../site";
 
 // A sync rebuilds the site from the document, then lays the new words onto the existing design:
 // sections are matched by their source id, keep their layer id, layout, colors and style choices,
@@ -25,7 +25,9 @@ function keepImages(oldValue: unknown, newValue: unknown, key: string): unknown 
 }
 
 function mergeNode(old: LayoutNode, next: LayoutNode): LayoutNode {
-  const merged: LayoutNode = { ...old, name: next.name, src: next.src, anchor: next.anchor, links: { ...old.links, ...next.links } };
+  // The header's menu is rebuilt from the document, so its old menu links go with the old items.
+  const kept = Object.fromEntries(Object.entries(old.links ?? {}).filter(([k]) => !(old.kind === "header" && k.startsWith("menu:"))));
+  const merged: LayoutNode = { ...old, name: next.name, src: next.src, anchor: next.anchor, links: { ...kept, ...next.links } };
   if (!Object.keys(merged.links ?? {}).length) delete merged.links;
   if (!merged.anchor) delete merged.anchor;
   const spec = specOf(old.kind);
@@ -72,5 +74,8 @@ export function mergeSite(old: SiteDocument, next: SiteDocument): SiteDocument {
   }).map(p => ({ ...p, parent: p.parent ? idMap.get(p.parent) ?? p.parent : null }));
   // Pages made by hand stay; pages whose document page is gone are dropped.
   const manual = old.pages.filter(p => !p.ref && !pages.some(n => n.path === p.path));
-  return { ...next, name: old.name || next.name, pages: [...pages, ...manual.map(p => ({ ...p, parent: p.parent && [...pages, ...manual].some(x => x.id === p.parent) ? p.parent : null }))] };
+  let site: SiteDocument = { ...next, name: old.name || next.name, pages: [...pages, ...manual.map(p => ({ ...p, parent: p.parent && [...pages, ...manual].some(x => x.id === p.parent) ? p.parent : null }))] };
+  // Hand-made pages shown in the menu get their menu items back on the rebuilt header.
+  for (const p of manual) if (p.nav) site = syncNavMenu(site, p.id);
+  return site;
 }

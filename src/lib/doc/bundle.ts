@@ -115,7 +115,12 @@ export function readBundle(input: BundleFile[], options: { kind?: SourceKind; la
     let blocks = fixImages(raw, file.path);
     // The first H1 is the page title.
     let title = meta.title ?? "";
-    if (blocks[0]?.type === "heading" && blocks[0].depth === 1) { title ||= blocks[0].text; blocks = blocks.slice(1); }
+    // A logo or badges may come first (READMEs), so only images and dividers may precede it.
+    const h1 = blocks.findIndex(b => b.type === "heading" && b.depth === 1);
+    if (h1 >= 0 && blocks.slice(0, h1).every(b => b.type === "image" || b.type === "divider")) {
+      const head = blocks[h1] as BlockOf<"heading">;
+      title ||= head.text; blocks = [...blocks.slice(0, h1), ...blocks.slice(h1 + 1)];
+    }
     title ||= cleanName(isIndex(file.path) ? baseOf(dirOf(file.path)) || options.label || "홈" : stem(file.path));
     // Notion database rows start with "Property: value" lines.
     if (blocks[0]?.type === "paragraph") {

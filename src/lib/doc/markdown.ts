@@ -104,9 +104,14 @@ function convert(nodes: RootContent[]): DocBlock[] {
         else out.push(calloutFrom(children));
         continue;
       }
-      // A lone <img> keeps its image; other raw HTML is dropped (it would not render in a builder block).
+      // READMEs often write their title and logo in HTML: <h1>–<h3> become headings and an <img>
+      // keeps its image; other raw HTML is dropped (it would not render in a builder block).
       const img = node.value.match(/<img[^>]*src=["']([^"']+)["'][^>]*>/i);
       if (img) out.push({ type: "image", src: img[1], alt: node.value.match(/alt=["']([^"']*)["']/i)?.[1] ?? "" });
+      for (const h of node.value.matchAll(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi)) {
+        const text = h[2].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").trim();
+        if (text) out.push({ type: "heading", depth: Number(h[1]) as 1 | 2 | 3, text });
+      }
       continue;
     }
     out.push(...block(node));

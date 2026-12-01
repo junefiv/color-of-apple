@@ -45,16 +45,16 @@ const SAMPLE = `# 모퉁이 꽃집
 영업시간: 매일 10:00 – 20:00
 `;
 
-export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImported, syncKind, onClose }: {
+export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImported, syncKind, initialText, onClose }: {
   signedIn: boolean; getToken: () => Promise<string | null>; replacing: boolean; onDone: (site: SiteDocument, note: string) => void; onClose: () => void;
   // Sync mode: the document is read again here (files and pasted text cannot be re-read by themselves) and handed back for merging.
-  onImported?: (imported: Imported, ai: boolean) => Promise<void>; syncKind?: "zip" | "markdown";
+  onImported?: (imported: Imported, ai: boolean) => Promise<void>; syncKind?: "zip" | "markdown"; initialText?: string;
 }) {
   const [tab, setTab] = useState<Tab>(syncKind === "markdown" ? "paste" : syncKind === "zip" ? "files" : "notion");
   const [notionUrl, setNotionUrl] = useState("");
   const [token, setToken] = useState("");
   const [url, setUrl] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText ?? "");
   const [files, setFiles] = useState<File[]>([]);
   const [ai, setAi] = useState(signedIn);
   const [busy, setBusy] = useState("");

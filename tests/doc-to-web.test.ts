@@ -220,6 +220,26 @@ describe("sync merge keeps the person's design", () => {
   });
 });
 
+describe("sync keeps hand-made pages in the menu", () => {
+  it("re-adds the menu item of a page made in the builder", async () => {
+    const { addPage, syncNavMenu } = await import("@/lib/site");
+    const first = buildSite(readSingle(landing));
+    const { site: withPage, page } = addPage(first, first.pages[0].id, first.pages[0].layout);
+    const shown = syncNavMenu({ ...withPage, pages: withPage.pages.map(p => p.id === page.id ? { ...p, nav: true, title: "꽃 이야기" } : p) }, page.id);
+    expect(shown.pages[0].layout.nodes[0].header?.items.at(-1)?.label).toBe("꽃 이야기");
+    const merged = mergeSite(shown, buildSite(readSingle(`${landing}
+## 새 구역
+
+글`)));
+    const header = merged.pages[0].layout.nodes[0];
+    expect(header.header?.items.map(i => i.label)).toContain("꽃 이야기");
+    const at = header.header!.items.findIndex(i => i.label === "꽃 이야기");
+    expect(header.links?.[`menu:${at}`]).toBe(page.path);
+    expect(header.header!.items.length).toBeLessThanOrEqual(8);
+    expect(validSiteDocument(merged)).toBe(true);
+  });
+});
+
 describe("site helpers", () => {
   it("computes relative links for exported folders", () => {
     expect(relativeHref("/", "/about")).toBe("about/index.html");
@@ -253,5 +273,13 @@ describe("export links", () => {
     expect(root.querySelectorAll("a.mdv-a")).toHaveLength(1);
     expect(root.querySelector(".hd-nav a")?.getAttribute("href")).toBe("#m-faq");
     expect(root.querySelector("h2")?.id).toBe("m-intro");
+  });
+});
+
+describe("README-style documents", () => {
+  it("takes an HTML <h1> after a logo as the title and keeps the logo", () => {
+    const s = readSingle('<div align="center">\n  <a href="https://x"><img alt="Logo" src="https://x/logo.png" height="128"></a>\n  <h1>Next.js</h1>\n</div>\n\n## Getting Started\n\nText.');
+    expect(s.pages[s.root].title).toBe("Next.js");
+    expect(s.pages[s.root].blocks[0]).toMatchObject({ type: "image", src: "https://x/logo.png" });
   });
 });

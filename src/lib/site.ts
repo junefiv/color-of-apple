@@ -7,6 +7,8 @@ import type { DocSource, SourceKind } from "./doc/types";
 export type PageKind = "landing" | "doc" | "list" | "detail" | "custom";
 export type SitePage = { id: string; path: string; title: string; kind: PageKind; parent: string | null; nav: boolean; ref?: string; layout: LayoutDocument };
 export type SiteSource = { kind: SourceKind; label: string; url?: string; token?: string; syncedAt: number;
+  // Pasted Markdown, kept so a sync can start from the last version instead of an empty box.
+  text?: string;
   // The document as last read: lets a section be redrawn in another shape without fetching again.
   snapshot?: DocSource };
 export type SiteDocument = { version: 1; name: string; pages: SitePage[]; source?: SiteSource; description?: string };
@@ -111,4 +113,31 @@ export function removePage(site: SiteDocument, id: string): SiteDocument {
   for (let grew = true; grew;) { grew = false; for (const p of site.pages) if (p.parent && gone.has(p.parent) && !gone.has(p.id)) { gone.add(p.id); grew = true; } }
   const pages = site.pages.filter(p => !gone.has(p.id) || p.path === "/");
   return pages.length ? { ...site, pages } : site;
+}
+
+// Keeps the header menu in step with a page's "메뉴에 보이기" switch and title: the menu item that
+// links to the page is added, renamed or removed on every page's header (submenu keys shift along).
+export function syncNavMenu(site: SiteDocument, pageId: string): SiteDocument {
+  const page = site.pages.find(p => p.id === pageId);
+  if (!page || page.path === "/") return site;
+  const fixHeader = (n: LayoutNode): LayoutNode => {
+    if (n.kind !== "header" || !n.header) return n;
+    const links = { ...n.links };
+    const items = [...n.header.items];
+    const at = items.findIndex((_, i) => links[`menu:${i}`] === page.path);
+    if (page.nav && at >= 0) items[at] = { ...items[at], label: page.title.slice(0, 40) || items[at].label };
+    else if (page.nav && items.length < 8) { links[`menu:${items.length}`] = page.path; items.push({ label: page.title.slice(0, 40) || "새 페이지", children: [] }); }
+    else if (!page.nav && at >= 0) {
+      items.splice(at, 1);
+      for (const key of Object.keys(links)) {
+        const m = key.match(/^menu:(\d+)(:\d+)?$/);
+        if (!m) continue;
+        const i = Number(m[1]);
+        if (i === at) delete links[key];
+        else if (i > at) { links[`menu:${i - 1}${m[2] ?? ""}`] = links[key]; delete links[key]; }
+      }
+    } else return n;
+    return { ...n, header: { ...n.header, items }, links };
+  };
+  return { ...site, pages: site.pages.map(p => ({ ...p, layout: { ...p.layout, nodes: p.layout.nodes.map(fixHeader) } })) };
 }

@@ -43,7 +43,7 @@ import { unzipSync, zipSync } from "fflate";
 import { DocImportSheet } from "./doc-import-sheet";
 import { LinkEditor, ShapePicker, SitePanel } from "./site-panel";
 import { loadSite, saveSite } from "@/lib/site-store";
-import { addPage, migrateSite, movePage, relativeHref, removePage, shareChrome, singlePageSite, validSiteDocument, type SiteDocument, type SitePage } from "@/lib/site";
+import { addPage, migrateSite, movePage, relativeHref, removePage, shareChrome, singlePageSite, syncNavMenu, validSiteDocument, type SiteDocument, type SitePage } from "@/lib/site";
 import { IMPORT_ERRORS, importNotion, importUrl, refine, siteFrom, type Imported } from "@/lib/doc/client";
 import { rebuildSection, sectionCandidates } from "@/lib/doc/build";
 import { mergeSite } from "@/lib/doc/merge";
@@ -233,6 +233,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     const current = siteRef.current; if (!current) return;
     let next = { ...current, pages: current.pages.map(p => p.id === id ? { ...p, ...(patch.title !== undefined ? { title: patch.title } : {}), ...(patch.nav !== undefined ? { nav: patch.nav } : {}) } : p) };
     if (patch.path !== undefined) next = movePage(next, id, patch.path);
+    if (patch.nav !== undefined || patch.title !== undefined) next = syncNavMenu(next, id);
     storeSite(next);
     // Moving a page rewrites links on the open page too.
     const open = next.pages.find(p => p.id === activeId);
@@ -247,7 +248,8 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   function deletePage(id: string) {
     const current = siteRef.current; if (!current) return;
     const gone = current.pages.find(p => p.id === id);
-    const next = removePage(current, id);
+    // Its menu item goes with it.
+    const next = removePage(syncNavMenu({ ...current, pages: current.pages.map(p => p.id === id ? { ...p, nav: false } : p) }, id), id);
     if (next === current || !gone) return;
     setSiteBackup({ site: current, active: activeId });
     storeSite(next);
@@ -643,7 +645,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   const linkTargets = [...(site?.pages ?? []).map(p => ({ value: p.path, label: `페이지 · ${p.title}` })), ...doc.nodes.filter(n => n.anchor).map(n => ({ value: `#${n.anchor}`, label: `이 페이지 구역 · ${n.name}` }))];
   return <div className="layout-builder" data-platform={platform}>
     {importOpen && <DocImportSheet signedIn={!!user} getToken={async () => user ? user.getIdToken().catch(() => null) : null} replacing={(site?.pages.length ?? 0) > 1 || doc.nodes.length > 1}
-      syncKind={importOpen === "sync" ? (site?.source?.kind === "markdown" ? "markdown" : "zip") : undefined}
+      syncKind={importOpen === "sync" ? (site?.source?.kind === "markdown" ? "markdown" : "zip") : undefined} initialText={importOpen === "sync" ? site?.source?.text : undefined}
       onImported={importOpen === "sync" ? async (imported, ai) => { await finishSync(imported, ai); } : undefined}
       onDone={(next, note) => replaceSite(next, note, true)} onClose={() => setImportOpen(false)} />}
     {library && <ComponentLibrary anchor={library} items={libraryItems} onClose={() => setLibrary(null)}
@@ -673,7 +675,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
         {specOf(node.kind) && <BlockSettings key={node.id} spec={specOf(node.kind)!} config={withBlockDefaults(specOf(node.kind)!, node.block)} onChange={block => patchNode(n => ({ ...n, block }))} focus={focus?.node === node.id ? focus : undefined} />}
         {node.kind === "floating" && <FloatingSettings config={withFloatingDefaults(node.floating)} onChange={floating => patchNode(n => ({ ...n, floating }))} focus={focus?.node === node.id ? focus : undefined} />}
         {shapeChoices.length > 1 && <ShapePicker node={node} candidates={shapeChoices} onPick={reshape} />}
-        {multi && <LinkEditor key={node.id} node={node} focusPart={focus?.node === node.id ? focus.part : undefined} targets={linkTargets} onChange={links => patchNode(n => { const next = { ...n, links }; if (!links) delete next.links; return next; })} />}
+        {multi && <LinkEditor key={`links-${node.id}`} node={node} focusPart={focus?.node === node.id ? focus.part : undefined} targets={linkTargets} onChange={links => patchNode(n => { const next = { ...n, links }; if (!links) delete next.links; return next; })} />}
         <details className="lb-advanced"><summary>여백 · 크기</summary>
         <InsetsEditor label="Padding · 안쪽 여백" value={style.padding} onChange={padding => patchStyle({ padding })} />
         <InsetsEditor label="Margin · 바깥 여백" value={style.margin} onChange={margin => patchStyle({ margin })} />

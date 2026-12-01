@@ -20,9 +20,16 @@ export async function POST(request: Request) {
     if (!res.ok) return json({ error: res.status === 404 ? "not_found" : "fetch_failed" }, 502);
     const type = res.headers.get("content-type") ?? "";
     if (/text\/html/.test(type) && !/\.(md|markdown)$/i.test(url.pathname)) return json({ error: "not_markdown" }, 415);
-    const text = await res.text();
+    let text = await res.text(), final = url;
+    // A git symlink comes back as one line naming the real file: follow it once.
+    const pointer = text.trim();
+    if (pointer.length < 300 && !pointer.includes("\n") && /^[\w./-]+\.(md|markdown|mdx)$/i.test(pointer)) {
+      const target = rawUrl(new URL(pointer, url).href);
+      const again = target ? await fetch(target, { cache: "no-store", redirect: "follow" }) : null;
+      if (target && again?.ok && (!again.url || rawUrl(again.url))) { text = await again.text(); final = target; }
+    }
     if (text.length > MAX) return json({ error: "too_large" }, 413);
-    return json({ text, url: url.href });
+    return json({ text, url: final.href });
   } catch {
     return json({ error: "fetch_failed" }, 502);
   }

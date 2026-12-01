@@ -57,7 +57,7 @@ export async function importFiles(files: File[]): Promise<Imported> {
 
 export function importText(text: string): Imported {
   const source = readSingle(text, "markdown");
-  return { source, images: new Map(), origin: { kind: "markdown", label: source.label } };
+  return { source, images: new Map(), origin: { kind: "markdown", label: source.label, text: text.slice(0, 400_000) } };
 }
 
 async function postJson<T>(url: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
