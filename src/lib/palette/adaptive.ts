@@ -1,7 +1,8 @@
 import { converter, formatHex } from "culori";
 import { clamp, contrastRatio, hueDistance, parseToOklch, rotateHue, toHex } from "@/lib/color-engine/color-utils";
 import type { ColorScale, NeutralStep, OklchColor, PrimaryStep, PrimitiveScales, StatusName, ThemeMode } from "@/lib/color-engine/types";
-import type { PaletteConceptId } from "./types";
+/** The one harmony strategy left in the search engine; the six role-based types live in ./surfer.ts. */
+export type HarmonyStrategy = "soft-harmony";
 import { getOnColor } from "./on-color";
 
 export type HueZone = "Red" | "Orange" | "Yellow" | "Green" | "Cyan" | "Blue" | "Purple" | "Magenta";
@@ -59,42 +60,33 @@ export function analyzePrimary(color: OklchColor): PrimaryAnalysis {
   return { color, brightness: color.l < 0.4 ? "Dark" : color.l > 0.72 ? "Light" : "Mid", saturation: color.c < 0.08 ? "Muted" : color.c > 0.18 ? "Vivid" : "Normal", temperature: Math.abs(t) < 0.2 ? "Neutral" : t > 0 ? "Warm" : "Cool", hueZone, strength: strengthOf(color), hueFactor: factors[hueZone] };
 }
 
-function secondarySpec(a: PrimaryAnalysis, strategy: PaletteConceptId, mode: ThemeMode) {
+function secondarySpec(a: PrimaryAnalysis) {
   const p = a.color, s = a.strength;
-  let angle = 40 * a.hueFactor * (1 + 0.15 * s);
-  let ratio = 0.9 - 0.45 * s;
-  let l = p.l <= 0.65 ? Math.min(0.78, p.l + 0.15) : Math.max(0.52, p.l - 0.15);
-  let gap = 0.15;
-  if (strategy === "soft-harmony") { angle = 30 * a.hueFactor; ratio = p.c < 0.08 ? 0.9 : 0.55 - 0.2 * s; l = Math.min(0.94, p.l + 0.15); }
-  if (strategy === "tonal") { angle = 4; ratio = 0.6 - 0.35 * s; gap = 0.18; l = p.l <= 0.65 ? Math.min(0.9, p.l + gap) : Math.max(0.25, p.l - gap); }
-  if (strategy === "analog") { angle = 80 * a.hueFactor * (1 - 0.25 * s); ratio *= 0.85; }
-  if (strategy === "split-contrast") angle = 40 * a.hueFactor;
-  if (strategy === "triadic") { angle = 120; ratio = 0.6 - 0.3 * s; }
-  if (strategy === "neutralized") { angle = 8; ratio = 0.3 - 0.15 * s; l = mode === "light" ? 0.82 : 0.32; gap = Math.abs(l - p.l); }
-  return { angle, ratio, l, gap };
+  const angle = 30 * a.hueFactor;
+  const ratio = p.c < 0.08 ? 0.9 : 0.55 - 0.2 * s;
+  const l = Math.min(0.94, p.l + 0.15);
+  return { angle, ratio, l, gap: 0.15 };
 }
 
-export function generateBrandPalette(primary: OklchColor, strategy: PaletteConceptId, mode: ThemeMode = "light"): BrandPalette {
-  const analysis = analyzePrimary(primary), spec = secondarySpec(analysis, strategy, mode);
+export function generateBrandPalette(primary: OklchColor, strategy: HarmonyStrategy = "soft-harmony", _mode: ThemeMode = "light"): BrandPalette {
+  const analysis = analyzePrimary(primary), spec = secondarySpec(analysis);
   const secondaryCandidates: Candidate[] = [];
-  const offsets = strategy === "triadic" ? [105, 115, 120, 125, 130, 135] : [-1, 1].flatMap(sign => [0.8, 1, 1.2].map(k => sign * spec.angle * k));
+  const offsets = [-1, 1].flatMap(sign => [0.8, 1, 1.2].map(k => sign * spec.angle * k));
   for (const offset of offsets) for (let variant = 0; variant < 5; variant++) {
-    const requested = colorAt(spec.l + (variant - 2) * 0.012, Math.max(strategy === "neutralized" ? 0.005 : 0, primary.c * spec.ratio * (0.9 + variant * 0.05)), primary.h + offset);
+    const requested = colorAt(spec.l + (variant - 2) * 0.012, Math.max(0, primary.c * spec.ratio * (0.9 + variant * 0.05)), primary.h + offset);
     const color = parseToOklch(formatHex(fitCandidate(requested))!);
     const scores: ScoreParts = {
       harmony: Math.min(primary.c, color.c) < 0.005 ? 1 : gaussian(hueDistance(primary.h, color.h), Math.abs(spec.angle), Math.max(4, spec.angle * 0.25)),
-      roleSeparation: clamp((strengthOf(primary) - strengthOf(color) + 0.18) / 0.35, 0, 1) * clamp(Math.abs(primary.l - color.l) / (strategy === "tonal" ? 0.15 : 0.08), 0, 1),
+      roleSeparation: clamp((strengthOf(primary) - strengthOf(color) + 0.18) / 0.35, 0, 1) * clamp(Math.abs(primary.l - color.l) / 0.08, 0, 1),
       chromaBalance: gaussian(color.c, primary.c * spec.ratio, Math.max(0.008, primary.c * 0.25)),
       lightness: gaussian(Math.abs(primary.l - color.l), spec.gap, 0.09),
       gamut: requested.c > 1e-6 ? clamp(color.c / requested.c, 0, 1) : 1,
     };
-    if (strategy === "tonal" && Math.abs(primary.l - color.l) < 0.15) continue;
     secondaryCandidates.push(makeCandidate(color, requested.c, scores));
   }
-  const headroomWeight: Record<PaletteConceptId, number> = { "near-harmony": 0.12, "soft-harmony": 0.07, tonal: 0.12, analog: 0.12, "split-contrast": 0.07, triadic: 0.02, neutralized: 0.02 };
   for (const candidate of secondaryCandidates) {
     candidate.headroom = accentHeadroom(primary, candidate.color);
-    candidate.preScore = lerp(candidate.score, candidate.headroom, headroomWeight[strategy]);
+    candidate.preScore = lerp(candidate.score, candidate.headroom, 0.07);
   }
   const shortlist = [...secondaryCandidates].sort((a, b) => b.preScore! - a.preScore!).slice(0, SECONDARY_SHORTLIST_SIZE);
   const pairs: PairEvaluation[] = [];
@@ -110,16 +102,28 @@ export function generateBrandPalette(primary: OklchColor, strategy: PaletteConce
     pairs.push(bestPair!);
   }
   const { secondary, accent, candidates: accentCandidates, pair: selectedPair } = winner!;
-  const colors = [primary, secondary.color, accent.color], weights = [0.5, 0.2, 0.3];
+  const character = brandCharacter(primary, secondary.color, accent.color);
+  return { analysis, character, secondary, accent, secondaryCandidates, accentCandidates, pairs, selectedPair };
+}
+/** Character of a finished three-color brand, weighted .50 / .20 / .30 (primary / secondary / accent). */
+export function brandCharacter(primary: OklchColor, secondary: OklchColor, accent: OklchColor): BrandCharacter {
+  const colors = [primary, secondary, accent], weights = [0.5, 0.2, 0.3];
   const average = (fn: (c: OklchColor) => number) => colors.reduce((sum, c, i) => sum + fn(c) * weights[i], 0);
   const t = average(c => temperature(c.h, c.c));
-  const character: BrandCharacter = {
+  return {
     vividness: average(strengthOf), brightness: average(c => c.l), temperature: t,
     chromaLevel: clamp(average(c => c.c) / 0.28, 0, 1),
-    contrast: clamp((Math.abs(primary.l - secondary.color.l) + Math.abs(primary.l - accent.color.l)) * 0.7 + analysis.strength * 0.5, 0, 1),
+    contrast: clamp((Math.abs(primary.l - secondary.l) + Math.abs(primary.l - accent.l)) * 0.7 + strengthOf(primary) * 0.5, 0, 1),
     neutralBias: t,
   };
-  return { analysis, character, secondary, accent, secondaryCandidates, accentCandidates, pairs, selectedPair };
+}
+/** A brand whose three colors were fixed by rules rather than searched (the role-based types in ./surfer.ts). */
+export function fixedBrandPalette(primary: OklchColor, secondary: OklchColor, accent: OklchColor): BrandPalette {
+  const fixed = (color: OklchColor): Candidate => ({ color, hex: toHex(color), requestedChroma: color.c, score: 1, scores: { harmony: 1, roleSeparation: 1, chromaBalance: 1, lightness: 1, gamut: 1 } });
+  const s = fixed(secondary), a = fixed(accent);
+  const balance: PairBalance = { hueDistribution: 1, visualHierarchy: 1, chromaHierarchy: 1, lightnessDistribution: 1, roleDistinctness: 1 };
+  const pair: PairEvaluation = { secondary: s.hex, accent: a.hex, secondaryPreScore: 1, accentScore: 1, threeColorBalance: 1, score: 1, balance, headroom: accentHeadroom(primary, secondary) };
+  return { analysis: analyzePrimary(primary), character: brandCharacter(primary, secondary, accent), secondary: s, accent: a, secondaryCandidates: [s], accentCandidates: [a], pairs: [pair], selectedPair: pair };
 }
 function makeCandidate(color: OklchColor, requestedChroma: number, scores: ScoreParts): Candidate {
   return { color, hex: toHex(color), requestedChroma, scores, score: scores.harmony * 0.30 + scores.roleSeparation * 0.25 + scores.chromaBalance * 0.20 + scores.lightness * 0.15 + scores.gamut * 0.10 };
@@ -155,52 +159,22 @@ export function accentHeadroom(p: OklchColor, s: OklchColor, minDistance = 60) {
   }
   return free / (360 / ACCENT_HUE_STEP);
 }
-export function accentTargets(p: OklchColor, s: OklchColor, strategy: PaletteConceptId, strength = strengthOf(p)) {
+export function accentTargets(p: OklchColor, s: OklchColor, _strategy: HarmonyStrategy = "soft-harmony", strength = strengthOf(p)) {
   // A provisional character derived ONLY from P/S avoids circular dependencies.
   const vividness = strengthOf(p) * 0.7 + strengthOf(s) * 0.3;
   const brandL = p.l * 0.6 + s.l * 0.4;
-  const modifiers: Record<PaletteConceptId, number> = { "near-harmony": 0.95, "soft-harmony": 0.65, tonal: 0.70, analog: 0.85, "split-contrast": 1, triadic: 0.80, neutralized: 1.10 };
   return { cluster: occupiedHueCluster(p, s), vividness, l: brandL < 0.5 ? 0.65 : brandL > 0.75 ? 0.55 : 0.62,
-    c: lerp(0.045, 0.24, vividness) * lerp(1.15, 0.78, strength) * modifiers[strategy], strength };
+    c: lerp(0.045, 0.24, vividness) * lerp(1.15, 0.78, strength) * 0.65, strength };
 }
-function strategyHueScore(h: number, p: OklchColor, s: OklchColor, strategy: PaletteConceptId, target: ReturnType<typeof accentTargets>) {
-  const opposite = rotateHue(target.cluster, 180);
-  if (strategy === "soft-harmony") return gaussian(hueDistance(h, opposite), 0, 48);
-  if (strategy === "tonal") {
-    const d = hueDistance(h, p.h);
-    const band = smoothstep(65, 80, d) * (1 - smoothstep(150, 165, d));
-    return band * (0.85 + 0.15 * (1 - clamp((d - 80) / 70, 0, 1)));
-  }
-  if (strategy === "analog") {
-    const nearest = Math.min(hueDistance(h, p.h), hueDistance(h, s.h));
-    return 0.45 * gaussian(hueDistance(h, opposite), 0, 28) + 0.55 * clamp(nearest / 150, 0, 1);
-  }
-  if (strategy === "split-contrast") {
-    const split = lerp(20, 40, 1 - target.strength), complement = rotateHue(p.h, 180);
-    const a = rotateHue(complement, -split), b = rotateHue(complement, split);
-    const preferred = hueDistance(a, s.h) >= hueDistance(b, s.h) ? a : b;
-    const other = preferred === a ? b : a;
-    return Math.max(gaussian(hueDistance(h, preferred), 0, 15), gaussian(hueDistance(h, other), 0, 15) * lerp(1, 0.6, occupancy(s)));
-  }
-  if (strategy === "triadic") {
-    const a = rotateHue(p.h, 120), b = rotateHue(p.h, -120);
-    const unused = hueDistance(s.h, a) < hueDistance(s.h, b) ? b : a;
-    return gaussian(hueDistance(h, unused), 0, 16);
-  }
-  return gaussian(hueDistance(h, opposite), 0, strategy === "neutralized" ? 35 : 22);
+function strategyHueScore(h: number, target: ReturnType<typeof accentTargets>) {
+  return gaussian(hueDistance(h, rotateHue(target.cluster, 180)), 0, 48);
 }
 
 /** Full wheel search: 60 hues x 3 lightnesses x 3 chromas per Secondary. */
-export function generateAccentCandidates(p: OklchColor, secondary: OklchColor, strategy: PaletteConceptId, strength = strengthOf(p)): Candidate[] {
+export function generateAccentCandidates(p: OklchColor, secondary: OklchColor, strategy: HarmonyStrategy = "soft-harmony", strength = strengthOf(p)): Candidate[] {
   const target = accentTargets(p, secondary, strategy, strength);
   const candidates: Candidate[] = [];
-  const weights: AccentScoreParts = strategy === "soft-harmony"
-    ? { strategyHue: 0.20, hueSeparation: 0.15, roleContrast: 0.08, chromaFit: 0.25, lightnessFit: 0.05, brandFit: 0.20, gamut: 0.07 }
-    : strategy === "triadic"
-      ? { strategyHue: 0.40, hueSeparation: 0.15, roleContrast: 0.12, chromaFit: 0.10, lightnessFit: 0.07, brandFit: 0.09, gamut: 0.07 }
-      : strategy === "neutralized"
-        ? { strategyHue: 0.25, hueSeparation: 0.15, roleContrast: 0.15, chromaFit: 0.08, lightnessFit: 0.07, brandFit: 0.20, gamut: 0.10 }
-        : { strategyHue: 0.30, hueSeparation: 0.20, roleContrast: 0.15, chromaFit: 0.12, lightnessFit: 0.08, brandFit: 0.08, gamut: 0.07 };
+  const weights: AccentScoreParts = { strategyHue: 0.20, hueSeparation: 0.15, roleContrast: 0.08, chromaFit: 0.25, lightnessFit: 0.05, brandFit: 0.20, gamut: 0.07 };
   for (let h = 0; h < 360; h += ACCENT_HUE_STEP) for (const dl of [-0.04, 0, 0.04]) for (const ratio of [0.8, 1, 1.15]) {
     const requested = colorAt(target.l + dl, target.c * ratio, h), color = fitCandidate(requested);
     // Score quantized displayed colors so a rounding artifact cannot win on paper.
@@ -211,11 +185,10 @@ export function generateAccentCandidates(p: OklchColor, secondary: OklchColor, s
     const sDistance = lerp(180, dS, occupancy(secondary));
     const separation = smoothstep(30, 110, Math.min(pDistance, sDistance));
     const roleContrast = (smoothstep(0.05, 0.25, deltaColor(displayed, p)) + smoothstep(0.05, 0.20, deltaColor(displayed, secondary))) / 2;
-    const softPenalty = strategy === "soft-harmony" && displayed.c > target.c ? Math.exp(-8 * (displayed.c / target.c - 1)) : 1;
-    const brandFit = strategy === "neutralized" ? clamp(displayed.c / (target.c * 1.15), 0, 1)
-      : gaussian(strengthOf(displayed), strengthOf(colorAt(target.l, target.c, h)), 0.2) * softPenalty;
+    const softPenalty = displayed.c > target.c ? Math.exp(-8 * (displayed.c / target.c - 1)) : 1;
+    const brandFit = gaussian(strengthOf(displayed), strengthOf(colorAt(target.l, target.c, h)), 0.2) * softPenalty;
     const accentScores: AccentScoreParts = {
-      strategyHue: strategyHueScore(displayed.h, p, secondary, strategy, target), hueSeparation: separation, roleContrast,
+      strategyHue: strategyHueScore(displayed.h, target), hueSeparation: separation, roleContrast,
       chromaFit: gaussian(displayed.c, target.c, Math.max(0.01, target.c * 0.25)) * softPenalty,
       lightnessFit: gaussian(displayed.l, target.l, 0.055), brandFit,
       gamut: clamp(color.c / Math.max(requested.c, 1e-6), 0, 1),
@@ -229,13 +202,10 @@ export function generateAccentCandidates(p: OklchColor, secondary: OklchColor, s
   return candidates;
 }
 
-export function evaluatePalettePair(p: OklchColor, secondary: Candidate, accent: Candidate, strategy: PaletteConceptId): PairEvaluation {
+export function evaluatePalettePair(p: OklchColor, secondary: Candidate, accent: Candidate, _strategy: HarmonyStrategy = "soft-harmony"): PairEvaluation {
   const s = secondary.color, a = accent.color;
   const aScores = accent.accentScores!;
-  const dPS = hueDistance(p.h, s.h), dPA = hueDistance(p.h, a.h), dSA = hueDistance(s.h, a.h);
-  const hueDistribution = strategy === "triadic"
-    ? (gaussian(dPS, 120, 25) + gaussian(dPA, 120, 25) + gaussian(dSA, 120, 25)) / 3
-    : secondary.scores.harmony * 0.35 + aScores.strategyHue * 0.35 + aScores.hueSeparation * 0.30;
+  const hueDistribution = secondary.scores.harmony * 0.35 + aScores.strategyHue * 0.35 + aScores.hueSeparation * 0.30;
   const secondaryHierarchy = 1 - clamp((strengthOf(s) - strengthOf(p)) / 0.2, 0, 1);
   const balance: PairBalance = {
     hueDistribution,

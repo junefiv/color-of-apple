@@ -11,41 +11,42 @@ import {
 const HEX = "#f15c5c";
 
 describe("palette concepts", () => {
-  it("defines seven adaptive strategies and migrates legacy IDs", () => {
-    expect(PALETTE_CONCEPTS).toHaveLength(7);
+  it("defines Soft Harmony plus six role-based types and migrates legacy IDs", () => {
+    expect(PALETTE_CONCEPTS.map(c => c.id)).toEqual(["soft-harmony", "dark-neon", "paper-ink", "color-field", "trio-pop", "tone-on-tone", "neutral-mood"]);
     expect(DEFAULT_PALETTE_ID).toBe("soft-harmony");
-    expect(resolvePaletteId("generic-gradient")).toBe("near-harmony");
-    expect(resolvePaletteId("pin")).toBe("neutralized");
+    // IDs from the previous engine and older presets still resolve.
+    expect(resolvePaletteId("near-harmony")).toBe("soft-harmony");
+    expect(resolvePaletteId("tonal")).toBe("tone-on-tone");
+    expect(resolvePaletteId("split-contrast")).toBe("color-field");
+    expect(resolvePaletteId("triadic")).toBe("trio-pop");
+    expect(resolvePaletteId("neutralized")).toBe("neutral-mood");
+    expect(resolvePaletteId("generic-gradient")).toBe("soft-harmony");
+    expect(resolvePaletteId("pin")).toBe("neutral-mood");
   });
 
-  it("keeps Primary unchanged and produces readable on-colors", () => {
+  it("keeps the picked color exactly in the role it takes and produces readable on-colors", () => {
+    const slot = { main: "primary", base: "secondary", point: "accent" } as const;
     for (const concept of PALETTE_CONCEPTS) {
-      const { tokens } = generatePalette(HEX, concept.id);
-      expect(tokens.core.primary).toBe("#f15c5c");
+      const { tokens, inputRole } = generatePalette(HEX, concept.id);
+      expect(tokens.core[slot[inputRole]]).toBe("#f15c5c");
+      if (concept.id === "soft-harmony") expect(inputRole).toBe("main");
       expect(tokens.core.onPrimary).toMatch(/^#[0-9a-f]{6}$/);
       expect(contrastRatio(tokens.text.primary, tokens.backgroundAndSurface.background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(tokens.interaction.focusRing, tokens.backgroundAndSurface.background)).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("changes Secondary, Accent, and surfaces across concepts for the same Primary", () => {
-    const balance = generatePaletteTokens(HEX, "balance");
-    const natural = generatePaletteTokens(HEX, "natural");
-    const vivid = generatePaletteTokens(HEX, "vivid-pop");
-    const clean = generatePaletteTokens(HEX, "clean");
-
-    expect(balance.core.secondary).not.toBe(natural.core.secondary);
-    expect(balance.core.accent).not.toBe(vivid.core.accent);
-    // Pale neutrals may quantize to the same HEX; their character stays distinct.
-    expect(balance.system.character).not.toEqual(clean.system.character);
-    expect(balance.system.character).not.toEqual(vivid.system.character);
+  it("gives the same picked color seven different palettes", () => {
+    const palettes = PALETTE_CONCEPTS.map(c => generatePaletteTokens(HEX, c.id));
+    const trios = new Set(palettes.map(t => [t.core.primary, t.core.secondary, t.core.accent].join()));
+    expect(trios.size).toBe(7);
+    expect(new Set(palettes.map(t => t.core.accent)).size).toBeGreaterThanOrEqual(5);
   });
 
-  it("keeps Tonal secondary in the primary hue family", () => {
-    const primary = parseToOklch(HEX);
-    const secondary = parseToOklch(generatePaletteTokens(HEX, "tonal").core.secondary);
-    expect(hueDistance(secondary.h, primary.h)).toBeLessThanOrEqual(9);
-    expect(Math.abs(primary.l - secondary.l)).toBeGreaterThanOrEqual(0.145);
+  it("keeps Tone on Tone in the picked color's hue family", () => {
+    const picked = parseToOklch(HEX);
+    const core = generatePaletteTokens(HEX, "tone-on-tone").core;
+    for (const hex of [core.primary, core.secondary, core.accent]) expect(hueDistance(parseToOklch(hex).h, picked.h)).toBeLessThanOrEqual(25);
   });
 
   it("is deterministic and never random", () => {

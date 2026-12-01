@@ -1,4 +1,5 @@
-export type PaletteConceptId = "near-harmony" | "soft-harmony" | "tonal" | "analog" | "split-contrast" | "triadic" | "neutralized";
+/** Soft Harmony (searched from the picked color as main) plus the six role-based types in ./surfer.ts. */
+export type PaletteConceptId = "soft-harmony" | import("./surfer").SurferTypeId;
 
 export type PaletteGroup = "harmony" | "expressive" | "soft-natural" | "professional";
 export type PaletteTag = "calm" | "vivid" | "contrast";
@@ -38,6 +39,7 @@ export type PaletteConcept = {
   id: PaletteConceptId;
   group: PaletteGroup;
   name: string;
+  nameKo: string;
   impression: { ko: string; en: string };
   tags: PaletteTag[];
 };
@@ -104,6 +106,8 @@ export type PaletteTokens = {
 
 export type GeneratedPalette = {
   id: PaletteConceptId;
+  /** Where the picked color landed: 메인 (main → primary tokens), 베이스 (base → secondary) or 포인트 (point → accent). */
+  inputRole: import("./surfer").SurferRole;
   tokens: PaletteTokens;
   accessible: boolean;
   corrected: boolean;

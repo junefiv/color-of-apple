@@ -1,23 +1,26 @@
 import type { PaletteConcept, PaletteConceptId } from "./types";
 export const DEFAULT_PALETTE_ID: PaletteConceptId = "soft-harmony";
+// Role names shown to people: 베이스 (wide areas) · 메인 (big type, the subject) · 포인트 (small, the most saturated).
+// Tokens keep their primary / secondary / accent keys: 메인 → primary, 베이스 → secondary, 포인트 → accent.
 export const PALETTE_CONCEPTS: PaletteConcept[] = [
-  { id: "soft-harmony", name: "Soft Harmony", group: "soft-natural", tags: ["calm"], impression: { ko: "채도를 낮춘 부드러운 조화", en: "A softly damped color harmony" } },
-  { id: "near-harmony", name: "Near Harmony", group: "harmony", tags: ["calm"], impression: { ko: "자연스러운 인접색과 선명한 포인트", en: "Natural neighboring colors with a clear accent" } },
-  { id: "tonal", name: "Tonal", group: "harmony", tags: ["calm"], impression: { ko: "같은 색 계열의 명도와 채도 위계", en: "Hierarchy through lightness and chroma" } },
-  { id: "analog", name: "Analog", group: "harmony", tags: ["calm", "vivid"], impression: { ko: "넓어진 인접색의 흐름", en: "A wider flow of neighboring hues" } },
-  { id: "split-contrast", name: "Split Contrast", group: "expressive", tags: ["contrast"], impression: { ko: "보조색을 피해 배치한 분할 대비", en: "A split accent that avoids the secondary hue" } },
-  { id: "triadic", name: "Triadic", group: "expressive", tags: ["vivid"], impression: { ko: "강도를 조절한 세 색의 균형", en: "Three hues with a controlled hierarchy" } },
-  { id: "neutralized", name: "Neutralized", group: "professional", tags: ["calm"], impression: { ko: "브랜드를 머금은 뉴트럴과 강조색", en: "Brand tinted neutrals with a contrasting accent" } },
+  { id: "soft-harmony", name: "Soft Harmony", nameKo: "소프트 하모니", group: "soft-natural", tags: ["calm"], impression: { ko: "고른 색을 메인으로, 채도를 낮춘 부드러운 조화", en: "Your color as main in a softly damped harmony" } },
+  { id: "dark-neon", name: "Dark Neon", nameKo: "다크 네온", group: "expressive", tags: ["vivid", "contrast"], impression: { ko: "검정에 가까운 베이스, 선명한 메인, 네온 포인트", en: "A near-black base, a vivid main and a neon point" } },
+  { id: "paper-ink", name: "Paper Ink", nameKo: "페이퍼 잉크", group: "professional", tags: ["calm", "contrast"], impression: { ko: "아이보리·실버 베이스에 진한 메인과 따뜻한 신호색 포인트", en: "Ivory or silver paper, a deep main and a warm signal point" } },
+  { id: "color-field", name: "Color Field", nameKo: "컬러 면", group: "expressive", tags: ["vivid"], impression: { ko: "선명한 색 면에 흰색·검정 글자, 보색 쪽 포인트", en: "A bold color field, white or black type and a complementary point" } },
+  { id: "trio-pop", name: "Trio Pop", nameKo: "트리오 팝", group: "expressive", tags: ["vivid"], impression: { ko: "세 가지 유채색, 가장 선명한 포인트가 빈 색상을 채움", en: "Three chromatic colors, the brightest point filling the gap" } },
+  { id: "tone-on-tone", name: "Tone on Tone", nameKo: "톤온톤", group: "harmony", tags: ["calm"], impression: { ko: "한 색 계열을 명도로 나누고 포인트는 빛처럼", en: "One hue family split by lightness, the point used like light" } },
+  { id: "neutral-mood", name: "Neutral Mood", nameKo: "뉴트럴 무드", group: "professional", tags: ["calm"], impression: { ko: "차분한 뉴트럴 둘에 깊은 포인트 하나", en: "Two quiet neutrals and one deep point" } },
 ];
 export const PALETTE_CONCEPT_MAP = Object.fromEntries(PALETTE_CONCEPTS.map(c => [c.id, c])) as Record<PaletteConceptId, PaletteConcept>;
+// Saved projects, share links and community posts may carry an ID from an earlier engine; each resolves to the closest current type.
 const LEGACY: Record<string, PaletteConceptId> = {
-  balance: "near-harmony", neighbor: "near-harmony", "generic-gradient": "near-harmony",
-  monochrome: "tonal", cube: "tonal", shades: "tonal",
-  "analogous-flow": "analog", "fresh-air": "analog", "skip-shade": "analog",
-  complement: "split-contrast", "split-complement": "split-contrast", collective: "split-contrast", squash: "split-contrast", "skip-gradient": "split-contrast",
-  triad: "triadic", square: "triadic", playful: "triadic", dotting: "triadic", "twisted-spot": "triadic", threedom: "triadic", "vivid-pop": "triadic", "random-shades": "triadic", highlight: "split-contrast",
+  "near-harmony": "soft-harmony", analog: "soft-harmony", tonal: "tone-on-tone", "split-contrast": "color-field", triadic: "trio-pop", neutralized: "neutral-mood",
+  balance: "soft-harmony", neighbor: "soft-harmony", "generic-gradient": "soft-harmony", "analogous-flow": "soft-harmony", "fresh-air": "soft-harmony", "skip-shade": "soft-harmony",
+  monochrome: "tone-on-tone", cube: "tone-on-tone", shades: "tone-on-tone",
+  complement: "color-field", "split-complement": "color-field", collective: "color-field", squash: "color-field", "skip-gradient": "color-field", highlight: "dark-neon",
+  triad: "trio-pop", square: "trio-pop", playful: "trio-pop", dotting: "trio-pop", "twisted-spot": "trio-pop", threedom: "trio-pop", "vivid-pop": "dark-neon", "random-shades": "trio-pop",
   "soft-pastel": "soft-harmony", dusty: "soft-harmony", natural: "soft-harmony", matching: "soft-harmony", friend: "soft-harmony", earthy: "soft-harmony", dust: "soft-harmony", discreet: "soft-harmony", "muted-calm": "soft-harmony",
-  clean: "neutralized", "minimal-gray": "neutralized", "warm-neutral": "neutralized", "cool-neutral": "neutralized", classy: "neutralized", editorial: "neutralized", pin: "neutralized", spot: "neutralized", switch: "neutralized", "small-switch": "neutralized", "grey-friends": "neutralized",
+  clean: "paper-ink", "minimal-gray": "neutral-mood", "warm-neutral": "neutral-mood", "cool-neutral": "neutral-mood", classy: "neutral-mood", editorial: "paper-ink", pin: "neutral-mood", spot: "neutral-mood", switch: "neutral-mood", "small-switch": "neutral-mood", "grey-friends": "neutral-mood",
 };
 export function isPaletteConceptId(id: string): id is PaletteConceptId { return Object.hasOwn(PALETTE_CONCEPT_MAP, id); }
 export function resolvePaletteId(id?: string | null): PaletteConceptId { return id && isPaletteConceptId(id) ? id : id && Object.hasOwn(LEGACY, id) ? LEGACY[id] : DEFAULT_PALETTE_ID; }

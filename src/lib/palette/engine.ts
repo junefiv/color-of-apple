@@ -1,6 +1,7 @@
 import { contrastRatio, parseToOklch, preserveSourceHex } from "@/lib/color-engine/color-utils";
 import type { PrimitiveScales, StatusName } from "@/lib/color-engine/types";
-import { actionTokens, colorAt, ensureReadable, generateBrandPalette, neutralScale, primitiveScale, statusTokens } from "./adaptive";
+import { actionTokens, colorAt, ensureReadable, fixedBrandPalette, generateBrandPalette, neutralScale, primitiveScale, statusTokens } from "./adaptive";
+import { generateSurferPalette, isSurferType } from "./surfer";
 import { generateCategoricalPalette } from "./categorical";
 import { PALETTE_CONCEPTS, resolvePaletteId } from "./concepts";
 import type { GeneratedPalette, PaletteTokens, ThemeMode } from "./types";
@@ -8,8 +9,13 @@ import { toHex } from "@/lib/color-engine/color-utils";
 
 export function generatePalette(primaryHex: string, conceptId?: string, mode: ThemeMode = "light"): GeneratedPalette {
   const id = resolvePaletteId(conceptId);
-  const source = parseToOklch(primaryHex), primary = preserveSourceHex(primaryHex, source);
-  const brand = generateBrandPalette(parseToOklch(primary), id, mode);
+  const source = parseToOklch(primaryHex), input = preserveSourceHex(primaryHex, source);
+  // Soft Harmony keeps the picked color as main and searches the other two. A role-based type may place
+  // it as main, base or point; its 메인 then becomes the primary tokens, 베이스 secondary and 포인트 accent.
+  const surfer = isSurferType(id) ? generateSurferPalette(input, id) : null;
+  const primary = surfer ? surfer.main : input;
+  const brand = surfer ? fixedBrandPalette(parseToOklch(surfer.main), parseToOklch(surfer.base), parseToOklch(surfer.point)) : generateBrandPalette(parseToOklch(primary), "soft-harmony", mode);
+  const inputRole = surfer?.inputRole ?? "main";
   const neutral = neutralScale(brand.character), light = mode === "light";
   const background = neutral[light ? 50 : 950];
   const subtleBackground = neutral[light ? 100 : 900];
@@ -51,7 +57,7 @@ export function generatePalette(primaryHex: string, conceptId?: string, mode: Th
   const accessible = [textPrimary, textSecondary, textTertiary, link].every(ink => surfaces.every(bg => contrastRatio(ink, bg) >= 4.5)) &&
     Object.values(actions).every(action => contrastRatio(action.on, action.default) >= 4.5 && contrastRatio(action.onHover, action.hover) >= 4.5 && contrastRatio(action.onPressed, action.pressed) >= 4.5 && surfaces.every(bg => contrastRatio(action.focus, bg) >= 3)) &&
     Object.values(statuses).every(status => contrastRatio(status.text, status.surface) >= 4.5 && contrastRatio(status.icon, status.surface) >= 3);
-  return { id, tokens, accessible, corrected: link !== primary || actions.primary.focus !== primary };
+  return { id, inputRole, tokens, accessible, corrected: link !== primary || actions.primary.focus !== primary };
 }
 export function generatePaletteTokens(primaryHex: string, conceptId?: string, mode: ThemeMode = "light") { return generatePalette(primaryHex, conceptId, mode).tokens; }
 export function listGeneratedPalettes(primaryHex: string, mode: ThemeMode = "light") { return PALETTE_CONCEPTS.map(concept => generatePalette(primaryHex, concept.id, mode)); }

@@ -12,12 +12,12 @@ import { subItem, type HeaderAccent, type HeaderConfig, type HeaderIcon, type He
 export const surfaces: { value: HeaderSurface; label: string; swatch: string }[] = [
   { value: "surface", label: "기본", swatch: "var(--color-surface-default,#fff)" },
   { value: "subtle", label: "은은한", swatch: "var(--color-bg-subtle,#f4f4f6)" },
-  { value: "primary", label: "Primary", swatch: "var(--color-primary-default)" },
-  { value: "secondary", label: "Secondary", swatch: "var(--color-secondary-default)" },
+  { value: "primary", label: "메인", swatch: "var(--color-primary-default)" },
+  { value: "secondary", label: "베이스", swatch: "var(--color-secondary-default)" },
   { value: "inverse", label: "다크", swatch: "var(--color-surface-inverse,#1d1d22)" },
   { value: "transparent", label: "투명", swatch: "repeating-conic-gradient(#e4e4ea 0 25%,#fff 0 50%) 0 0/8px 8px" },
 ];
-export const accents: { value: HeaderAccent; label: string }[] = [{ value: "primary", label: "Primary" }, { value: "secondary", label: "Secondary" }, { value: "accent", label: "Accent" }];
+export const accents: { value: HeaderAccent; label: string }[] = [{ value: "primary", label: "메인" }, { value: "secondary", label: "베이스" }, { value: "accent", label: "포인트" }];
 const promoFrames = new Set<HeaderConfig["submenu"]>(["panel", "mega", "tabs", "side"]);
 
 // Parts clicked on the header artboard → the settings section that edits them.

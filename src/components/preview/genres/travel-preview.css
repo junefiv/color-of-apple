@@ -183,6 +183,11 @@
 .trip-search-value { display:flex; align-items:baseline; gap:6px; text-align:left; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:4px; }
 .trip-search-value small { color:var(--color-text-tertiary); font-size:11px; }
 .trip-search-go { padding:0 22px; border-radius:var(--trip-r); }
+/* The page's one filled CTA is 포인트 (ai_surfer_club: Join, GET TICKETS, SHOP NOW are filled in the point color). */
+.trip-primary.trip-search-go { background:var(--color-cta-default); color:var(--color-cta-on); }
+.trip-primary.trip-search-go:hover:not(:disabled) { background:var(--color-cta-hover); color:var(--color-cta-on-hover); }
+.trip-primary.trip-search-go:active:not(:disabled) { background:var(--color-cta-pressed); color:var(--color-cta-on-pressed); }
+
 .trip-cal-pop { left:0; width:300px; }
 .trip-guest-pop { left:0; width:280px; }
 .trip-pop-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding-top:10px; border-top:1px solid var(--color-border-subtle); }

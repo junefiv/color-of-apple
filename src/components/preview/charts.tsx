@@ -123,14 +123,14 @@ export function DonutChart() {
 
 export function ChartLegend({ full = false }: { full?: boolean } = {}) {
   const items: Array<[string, string, string]> = [
-    ["Primary", "var(--color-primary-default)", "primary"],
-    ["Secondary", "var(--color-secondary-default)", "secondary"],
-    ["Accent", "var(--color-accent-default)", "accent"],
+    ["메인", "var(--color-primary-default)", "primary"],
+    ["베이스", "var(--color-secondary-default)", "secondary"],
+    ["포인트", "var(--color-accent-default)", "accent"],
   ];
   if (full) {
     items.push(
-      ["Primary 파생", "color-mix(in oklab, var(--color-primary-default) 42%, var(--color-bg-canvas))", "primary"],
-      ["Secondary 파생", "color-mix(in oklab, var(--color-secondary-default) 42%, var(--color-bg-canvas))", "secondary"],
+      ["메인 파생", "color-mix(in oklab, var(--color-primary-default) 42%, var(--color-bg-canvas))", "primary"],
+      ["베이스 파생", "color-mix(in oklab, var(--color-secondary-default) 42%, var(--color-bg-canvas))", "secondary"],
     );
   }
   return (

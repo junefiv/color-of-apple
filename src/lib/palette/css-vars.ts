@@ -11,6 +11,7 @@ export function paletteTokensToCssVariables(tokens: PaletteTokens): Record<strin
       : tokens.text.link;
 
   return {
+    ...placementCssVariables(tokens),
     "--color-primary-default": tokens.core.primary,
     ...secondaryRoleCssVariables(tokens),
     "--color-accent-default": tokens.core.accent,
@@ -99,6 +100,26 @@ export function paletteTokensToCssVariables(tokens: PaletteTokens): Record<strin
     "--color-secondary-on-pressed": tokens.system.actions.secondary.onPressed,
     "--color-accent-on-hover": tokens.system.actions.accent.onHover,
     "--color-accent-on-pressed": tokens.system.actions.accent.onPressed,
+  };
+}
+
+/**
+ * Placement tokens following ai_surfer_club's own role labels (docs/adaptive-color-system.md, "Element mapping"):
+ * 베이스 = 배경·벽·상단 바, 메인 = 제목·메뉴, 포인트 = 작은 오브제·짧은 문구·빛·채운 CTA 버튼.
+ */
+export function placementCssVariables(tokens: PaletteTokens): Record<string, string> {
+  const { primary, accent } = tokens.system.actions;
+  // The page's one filled CTA takes 포인트, unless text cannot be read on it in some state; then 메인 keeps it usable.
+  const readable = (a: typeof accent) => contrastRatio(a.on, a.default) >= 4.5 && contrastRatio(a.onHover, a.hover) >= 4.5 && contrastRatio(a.onPressed, a.pressed) >= 4.5;
+  const cta = readable(accent) ? accent : primary;
+  // Big text on a 베이스 band is 메인 when it holds 3:1 there (large-text minimum); otherwise the band's own text color.
+  const baseTitle = contrastRatio(tokens.core.primary, tokens.core.secondary) >= 3 ? tokens.core.primary : tokens.core.onSecondary;
+  return {
+    "--color-cta-default": cta.default, "--color-cta-hover": cta.hover, "--color-cta-pressed": cta.pressed,
+    "--color-cta-on": cta.on, "--color-cta-on-hover": cta.onHover, "--color-cta-on-pressed": cta.onPressed,
+    "--color-base-title": baseTitle,
+    // Page titles on the neutral page: 메인, moved only as far as needed to read at 4.5:1.
+    "--color-title": tokens.text.link,
   };
 }
 

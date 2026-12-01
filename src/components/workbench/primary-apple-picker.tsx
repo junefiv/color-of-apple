@@ -44,7 +44,7 @@ export function PrimaryApplePicker({ hex, locale, onGenerate, onHop, onHoppingCh
         type="button"
         className="studio-apple token-primary-apple"
         data-hop={hopping ? "true" : "false"}
-        aria-label={locale === "ko" ? "새 Primary 컬러 선택" : "Choose a new Primary color"}
+        aria-label={locale === "ko" ? "새 컬러 선택" : "Choose a new color"}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
@@ -58,7 +58,7 @@ export function PrimaryApplePicker({ hex, locale, onGenerate, onHop, onHoppingCh
         <ColorPickerPopover
           anchorRef={anchorRef}
           color={draft}
-          title={locale === "ko" ? "새 Primary 컬러" : "New Primary color"}
+          title={locale === "ko" ? "새 컬러" : "New color"}
           actionLabel="Generate Color Palette"
           onChange={(next) => {
             setDraft(next);
