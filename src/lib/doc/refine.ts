@@ -13,6 +13,40 @@ export const RefineResult = z.object({
   description: z.string(),
 });
 export type RefineResult = z.infer<typeof RefineResult>;
+// The same shape as a strict JSON Schema, for providers that take one (OpenRouter's response_format).
+const strictObject = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+export const REFINE_JSON_SCHEMA = strictObject({
+  sections: { type: "array", items: strictObject({ sid: { type: "string" }, kind: { type: "string" }, reason: { type: "string" } }) },
+  pages: { type: "array", items: strictObject({ ref: { type: "string" }, eyebrow: { type: "string" }, summary: { type: "string" } }) },
+  description: { type: "string" },
+});
+
+// OpenRouter (OpenAI-compatible chat completions). The default model is cheap and good at Korean;
+// OPENROUTER_MODEL swaps it for any model that supports structured outputs.
+export const OPENROUTER_DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
+export function openRouterBody(model: string, site: string, pages: RefinePage[]) {
+  return {
+    model,
+    max_tokens: 16000,
+    // Only providers that honour the JSON schema may serve the request.
+    provider: { require_parameters: true },
+    response_format: { type: "json_schema", json_schema: { name: "site_refine", strict: true, schema: REFINE_JSON_SCHEMA } },
+    messages: [
+      { role: "system", content: REFINE_SYSTEM },
+      { role: "user", content: `<site name=${JSON.stringify(site)}>\n${JSON.stringify(pages)}\n</site>` },
+    ],
+  };
+}
+// Reads the model's JSON answer; null when it is missing or does not fit the shape.
+export function readOpenRouterAnswer(data: unknown): RefineResult | null {
+  const content = (data as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message?.content;
+  const text = typeof content === "string" ? content : Array.isArray(content) ? content.map(part => (part as { text?: string })?.text ?? "").join("") : "";
+  if (!text) return null;
+  try {
+    const parsed = RefineResult.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")));
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
+}
 
 export type RefineSection = { sid: string; title: string; excerpt: string; candidates: string[] };
 export type RefinePage = { ref: string; title: string; kind: string; intro: string; sections: RefineSection[] };

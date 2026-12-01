@@ -84,3 +84,11 @@
 @keyframes dk-spin{to{transform:rotate(360deg)}}
 .lb-start-docs{background:#fff;color:#26262e;box-shadow:inset 0 0 0 1.5px var(--color-primary-default,#202027)}
 .lb-start-docs small{color:#6a6a76!important}
+.dk-import-guide{border:1px solid #e6e6ee;border-radius:10px;background:#fafafc}
+.dk-import-guide>summary{padding:10px 14px;font-size:12.5px;font-weight:600;color:#3c3c46;cursor:pointer}
+.dk-import-guide>summary small{margin-left:6px;font-weight:400;color:#9a9aa6}
+.dk-import-guide .dk-import-steps{margin:0;border-radius:0 0 10px 10px;background:none;padding-top:0}
+.dk-import-steps li{margin:3px 0}
+.dk-import-steps a{color:#4b4bd6;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.dk-import-steps code,.dk-import-warn code{padding:1px 5px;border-radius:4px;background:#ececf2;font-size:11.5px}
+.dk-import-warn{color:#b45309!important}

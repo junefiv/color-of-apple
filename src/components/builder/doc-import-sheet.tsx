@@ -101,12 +101,20 @@ export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImport
       {tab === "notion" && <div className="dk-import-pane">
         <label className="lb-start-name"><span>노션 페이지 주소</span><input type="url" value={notionUrl} placeholder="https://www.notion.so/…" onChange={e => setNotionUrl(e.target.value)} /></label>
         <label className="lb-start-name"><span>통합 토큰 <small>(내부 통합 시크릿)</small></span><input type="password" value={token} autoComplete="off" placeholder="ntn_… 또는 secret_…" onChange={e => setToken(e.target.value)} />
-          <small>이 브라우저에만 저장돼 다시 동기화할 때 써요. 우리 서버는 노션에 읽기 요청을 보낼 때만 거쳐 가고 보관하지 않아요.</small></label>
-        <ol className="dk-import-steps">
-          <li>notion.so/profile/integrations 에서 <b>새 통합</b>을 만들고 시크릿을 복사해요.</li>
-          <li>사이트로 만들 노션 페이지에서 <b>⋯ → 연결 → 방금 만든 통합</b>을 추가해요. 하위 페이지도 함께 연결돼요.</li>
-          <li>페이지 주소와 시크릿을 넣고 만들기를 눌러요.</li>
-        </ol>
+          {token.trim() && !/^(ntn_|secret_)/.test(token.trim()) ? <small className="dk-import-warn">노션 토큰은 보통 <code>ntn_</code>이나 <code>secret_</code>으로 시작해요. 아래 3번의 ‘내부 통합 시크릿’을 복사했는지 확인해 주세요.</small>
+            : <small>이 브라우저에만 저장돼 다시 동기화할 때 써요. 우리 서버는 노션에 읽기 요청을 보낼 때만 거쳐 가고 보관하지 않아요.</small>}</label>
+        {/* Where the token comes from: shown open until a token is pasted. */}
+        <details className="dk-import-guide" open={!token.trim()}>
+          <summary>토큰은 어디서 받나요? <small>2분이면 돼요</small></summary>
+          <ol className="dk-import-steps">
+            <li><a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener noreferrer">노션 통합 페이지 열기 ↗</a> (notion.so/profile/integrations). 사이트로 만들 페이지가 있는 워크스페이스로 로그인돼 있어야 해요.</li>
+            <li><b>+ 새 통합(New integration)</b>을 눌러 이름은 아무거나(예: 내 웹사이트), 워크스페이스를 고르고 유형은 <b>내부(Internal)</b>로 저장해요.</li>
+            <li>만든 통합의 <b>구성(Configuration)</b> 화면에서 <b>내부 통합 시크릿(Internal Integration Secret)</b> → 표시 → 복사해요. <code>ntn_</code>으로 시작하는 긴 글자예요. 위 칸에 붙여 넣어요.</li>
+            <li>같은 화면의 <b>기능(Capabilities)</b>은 <b>콘텐츠 읽기</b>만 켜 두면 충분해요. 수정·입력 권한은 꺼도 돼요.</li>
+            <li>사이트로 만들 노션 페이지를 열고 오른쪽 위 <b>⋯ → 연결(Connections) → 방금 만든 통합</b>을 찾아 추가해요. 하위 페이지와 데이터베이스는 함께 연결돼요.</li>
+            <li>같은 페이지에서 <b>공유 → 링크 복사</b>로 주소를 받아 맨 위 칸에 넣고 ‘사이트 만들기’를 눌러요.</li>
+          </ol>
+        </details>
         <p className="dk-import-alt">토큰이 부담스러우면 노션에서 <b>⋯ → 내보내기 → Markdown &amp; CSV</b>로 받은 zip을 ‘파일 · zip’에 올려도 돼요.</p>
       </div>}
       {tab === "files" && <div className="dk-import-pane">
