@@ -44,11 +44,14 @@ function mergeNode(old: LayoutNode, next: LayoutNode): LayoutNode {
   return merged;
 }
 
-export function mergeNodes(oldNodes: LayoutNode[], nextNodes: LayoutNode[]): LayoutNode[] {
+// `redraw` (the "다른 배치 보기" reroll) takes the new design for document sections, keeping only the
+// shared header and footer as they are; a sync keeps every section's design.
+export function mergeNodes(oldNodes: LayoutNode[], nextNodes: LayoutNode[], redraw = false): LayoutNode[] {
   const oldBySrc = new Map(oldNodes.filter(n => n.src).map(n => [n.src!.id, n]));
   const result = nextNodes.map(n => {
     const old = n.src ? oldBySrc.get(n.src.id) : undefined;
     if (!old) return n;
+    if (redraw && n.kind !== "header" && n.kind !== "footer") return { ...n, id: old.id };
     // Same shape: keep the design. A new shape (the rules or the person's pick changed it): new layer, same id.
     return old.kind === n.kind ? mergeNode(old, n) : { ...n, id: old.id };
   });
@@ -63,14 +66,14 @@ export function mergeNodes(oldNodes: LayoutNode[], nextNodes: LayoutNode[]): Lay
   return result;
 }
 
-export function mergeSite(old: SiteDocument, next: SiteDocument): SiteDocument {
+export function mergeSite(old: SiteDocument, next: SiteDocument, redraw = false): SiteDocument {
   const oldByRef = new Map(old.pages.filter(p => p.ref).map(p => [p.ref!, p]));
   const idMap = new Map<string, string>();
   const pages: SitePage[] = next.pages.map(p => {
     const prev = p.ref ? oldByRef.get(p.ref) : undefined;
     if (!prev) return p;
     idMap.set(p.id, prev.id);
-    return { ...p, id: prev.id, nav: p.nav, layout: { ...prev.layout, nodes: mergeNodes(prev.layout.nodes, p.layout.nodes) } };
+    return { ...p, id: prev.id, nav: p.nav, layout: { ...prev.layout, nodes: mergeNodes(prev.layout.nodes, p.layout.nodes, redraw) } };
   }).map(p => ({ ...p, parent: p.parent ? idMap.get(p.parent) ?? p.parent : null }));
   // Pages made by hand stay; pages whose document page is gone are dropped.
   const manual = old.pages.filter(p => !p.ref && !pages.some(n => n.path === p.path));

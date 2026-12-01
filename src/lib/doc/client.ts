@@ -3,6 +3,7 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { readImageFile } from "../image-data";
 import { BUNDLE_IMAGE, readBundle, readSingle, type BundleFile } from "./bundle";
+import { blobGithub, rawGithub, type GithubBundle } from "./github";
 import { buildSite, type BuildOptions } from "./build";
 import { refineOptions, refineRequest, type RefineResult } from "./refine";
 import type { BlockOf, DocBlock, DocSource } from "./types";
@@ -68,13 +69,25 @@ async function postJson<T>(url: string, body: unknown, headers: Record<string, s
 }
 
 export async function importUrl(url: string): Promise<Imported> {
-  const { text, url: raw } = await postJson<{ text: string; url: string }>("/api/doc-to-web/fetch", { url });
+  const reply = await postJson<{ text?: string; url?: string; github?: GithubBundle }>("/api/doc-to-web/fetch", { url });
+  if (reply.github) return importGithub(reply.github, url);
+  const text = reply.text ?? "", raw = reply.url ?? url;
   const source = readSingle(text, "url");
   // Relative images in a raw file resolve against its address.
   const base = raw.replace(/[^/]*$/, "");
   const fix = (blocks: DocBlock[]): DocBlock[] => blocks.map(b => b.type === "image" && b.src.startsWith(BUNDLE_IMAGE) ? { ...b, src: new URL(b.src.slice(BUNDLE_IMAGE.length), base).href } as BlockOf<"image"> : b.type === "callout" || b.type === "toggle" ? { ...b, children: fix(b.children) } : b);
   for (const page of Object.values(source.pages)) page.blocks = fix(page.blocks);
   return { source, images: new Map(), origin: { kind: "url", label: source.label, url } };
+}
+
+// A repository's README and the documents it links to: links between them become pages and menus,
+// relative images load from raw.githubusercontent.com, links to files not fetched open on GitHub.
+function importGithub(bundle: GithubBundle, url: string): Imported {
+  const used = new Set<string>();
+  const source = readBundle(bundle.files, { kind: "github", label: bundle.repo, images: used, root: bundle.start, keepFolders: true, external: path => blobGithub(bundle, path) });
+  const images = new Map([...used].map(path => [path, rawGithub(bundle, path)]));
+  if (/^readme/i.test(source.pages[source.root]?.title ?? "")) source.pages[source.root].title = bundle.repo;
+  return { source, images, origin: { kind: "github", label: `${bundle.owner}/${bundle.repo}`, url } };
 }
 
 export async function importNotion(url: string, token: string): Promise<Imported> {
@@ -127,7 +140,8 @@ export const IMPORT_ERRORS: Record<string, string> = {
   notion_failed: "노션에서 읽지 못했어요. 잠시 후 다시 시도해 주세요.",
   invalid_url: "https로 시작하는 공개 주소만 가져올 수 있어요.",
   not_found: "그 주소에 문서가 없어요.",
-  not_markdown: "웹페이지가 아니라 마크다운 원문 주소가 필요해요. 깃허브는 파일 주소를 그대로 넣어도 돼요.",
+  not_markdown: "웹페이지가 아니라 마크다운 원문 주소가 필요해요. 깃허브는 저장소 주소를 그대로 넣으면 돼요.",
+  readme_not_found: "그 저장소(폴더)에서 README를 찾지 못했어요. 공개 저장소인지, 주소가 맞는지 확인해 주세요.",
   too_large: "문서가 너무 커요 (2MB까지).",
   fetch_failed: "문서를 가져오지 못했어요.",
 };

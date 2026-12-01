@@ -1,4 +1,5 @@
 import { rawUrl } from "@/lib/doc/raw-url";
+import { fetchGithubBundle, parseGithub } from "@/lib/doc/github";
 
 export const runtime = "nodejs";
 
@@ -11,6 +12,12 @@ const MAX = 2_000_000;
 export async function POST(request: Request) {
   let body: { url?: unknown };
   try { body = await request.json(); } catch { return json({ error: "invalid_request" }, 400); }
+  // A GitHub repository, folder or file: its README (or that file) and the documents it links to.
+  const github = typeof body.url === "string" ? parseGithub(body.url.slice(0, 1000)) : null;
+  if (github) {
+    try { return json({ github: await fetchGithubBundle(github) }); }
+    catch (error) { return json({ error: error instanceof Error && error.message === "readme_not_found" ? "readme_not_found" : "fetch_failed" }, error instanceof Error && error.message === "readme_not_found" ? 404 : 502); }
+  }
   const url = typeof body.url === "string" ? rawUrl(body.url.slice(0, 1000)) : null;
   if (!url) return json({ error: "invalid_url" }, 400);
   try {

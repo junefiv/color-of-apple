@@ -26,14 +26,14 @@ export type CtaConfig = {
 };
 
 export function defaultCta(): CtaConfig {
-  return { layout: "center", surface: "primary", accent: "primary", image: "", eyebrow: "GET STARTED", title: "지금 바로 시작해 보세요", text: "궁금한 점은 언제든 편하게 물어보세요.", primary: "문의하기", secondary: "",
+  return { layout: "center", surface: "secondary", accent: "primary", image: "", eyebrow: "GET STARTED", title: "지금 바로 시작해 보세요", text: "궁금한 점은 언제든 편하게 물어보세요.", primary: "문의하기", secondary: "",
     buttonRadius: 40, contacts: [{ label: "전화 상담", value: "02-000-0000", icon: "phone" }, { label: "이메일", value: "hello@brand.kr", icon: "book" }, { label: "오시는 길", value: "서울 중구 세종대로 00", icon: "map" }, { label: "운영 시간", value: "평일 10:00 – 19:00", icon: "calendar" }],
     countdown: false, countdownLabel: "모집 마감까지", boxed: false };
 }
 
 export type CtaPreset = { key: string; name: string; note: string; config: Partial<CtaConfig> };
 export const ctaPresets: CtaPreset[] = [
-  { key: "band", name: "컬러 밴드", note: "메인 컬러 배경 · 가운데 카피 · 버튼", config: { layout: "center", surface: "primary", image: "", countdown: false, boxed: false } },
+  { key: "band", name: "컬러 밴드", note: "베이스 배경 · 메인 제목 · 포인트 버튼", config: { layout: "center", surface: "secondary", image: "", countdown: false, boxed: false } },
   { key: "banner", name: "배너 띠", note: "한 줄 · 왼쪽 글 · 오른쪽 버튼", config: { layout: "inline", surface: "subtle", countdown: false, boxed: false } },
   { key: "boxed", name: "둥근 카드", note: "컨테이너 안 둥근 박스", config: { layout: "inline", surface: "inverse", countdown: false, boxed: true } },
   { key: "image", name: "이미지 배경", note: "사진 위 어둡게 · 큰 카피", config: { layout: "center", surface: "inverse", countdown: false, boxed: false } },

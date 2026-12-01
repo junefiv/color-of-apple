@@ -2,10 +2,10 @@ import { allFields, type BlockSpec, type Config, type Field } from "../block-sch
 import { specOf } from "../blocks";
 import { validImageData } from "../image-data";
 import { defaultHeader, withHeaderDefaults, type HeaderMenuItem } from "../header-config";
-import { newLayoutNode, type LayoutKind, type LayoutNode } from "../page-layout";
+import { applyLayoutPreset, newLayoutNode, type LayoutKind, type LayoutNode } from "../page-layout";
 import { withHeroDefaults } from "../hero-config";
-import { withCardsDefaults, type CardItem } from "../cards-config";
-import { withCtaDefaults } from "../cta-config";
+import { cardsPresets, withCardsDefaults, type CardItem } from "../cards-config";
+import { ctaPresets, withCtaDefaults } from "../cta-config";
 import { withFooterDefaults } from "../footer-config";
 import type { SectionSurface } from "../section-surface";
 import { newPageId, pagePath, type PageKind, type SiteDocument, type SitePage } from "../site";
@@ -106,7 +106,12 @@ function shapeOf(blocks: DocBlock[]): Shape {
 
 // ---------- candidates ----------
 export type Candidate = { kind: LayoutKind; score: number; reason: string };
-export type BuildCtx = { page: DocPage; source: DocSource; href: (ref: string) => string; position: number; total: number; images: (src: string) => string };
+export type BuildCtx = { page: DocPage; source: DocSource; href: (ref: string) => string; position: number; total: number; images: (src: string) => string; seed?: number };
+
+// Styles vary by section, but deterministically: the same document and seed give the same site;
+// "다른 배치 보기" changes only the seed.
+const hashNum = (text: string) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const pickFor = <T,>(key: string, seed: number | undefined, list: readonly T[]): T => list[hashNum(`${key}|${seed ?? 0}`) % list.length];
 
 const kw = (title: string, words: RegExp) => words.test(title.toLowerCase());
 const PRICE = /(₩|\$|€|원|\/\s*월|\/\s*mo|무료|free)/i;
@@ -173,6 +178,16 @@ export function candidatesFor(section: Section, ctx: Pick<BuildCtx, "position" |
   if (!onlyItems && s.images.length === 1 && s.paras >= 1 && s.text <= 900 && !s.tables.length && !s.dbs.length) add("split", .78, "사진 한 장 + 글 → 이미지 + 글 분할");
   // Bullet features
   if (!onlyItems && list && !list.ordered && listItems.length >= 3 && listItems.length <= 12 && s.paras <= 1 && listItems.every(i => i.text.length <= 140) && listItems.filter(i => /^\*\*|[:：]/.test(i.md)).length >= listItems.length * .6) add("cards", .74, "굵은 제목이 달린 목록 → 카드");
+  // Short keywords (or many logos) → a running band.
+  const shortList = !!list && !list.ordered && listItems.length >= 6 && listItems.every(i => i.text.length <= 18 && !i.children.length);
+  const shortItems = items.length >= 6 && items.every(i => i.title.length <= 18 && i.text.length <= 30);
+  if ((shortList || shortItems) && s.paras <= 1 && !s.images.length) add("marquee", .8, "짧은 키워드 여러 개 → 흐르는 띠");
+  if (s.images.length >= 8 && s.paras <= 1 && !onlyItems) add("marquee", kw(title, /파트너|고객사|클라이언트|협력|partner|client|logo|brand/) ? .93 : .68, "이미지가 많아요 → 흐르는 로고 띠");
+  // A notice with dates or an offer → an event strip.
+  const notice = s.callouts[0];
+  if (notice && s.n <= 3 && /이벤트|할인|세일|마감|오픈|모집|선착순|기간|무료|event|sale|launch|until|\d{1,2}[./월]\s?\d{1,2}/i.test(`${notice.title} ${notice.text} ${plainOf(notice.children)}`)) add("promo", .9, "기간 · 이벤트 콜아웃 → 이벤트 띠");
+  // Columns written side by side → a layout with one cell per column.
+  if (s.columns[0] && s.columns[0].columns.length >= 2 && s.n <= 3) add("section", .9, `열 ${s.columns[0].columns.length}개 → 나란히 칸 레이아웃`);
   // Child pages and databases
   if (s.dbs.length) add("board", .9, "데이터베이스 → 목록");
   if (s.pages.length >= 2) add("cards", .86, `하위 페이지 ${s.pages.length}개 → 페이지 카드`);
@@ -227,13 +242,14 @@ export function sectionMarkdown(blocks: DocBlock[], ctx: BuildCtx): string {
 
 export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx): LayoutNode {
   const s = shapeOf(section.blocks), items = section.items, list = s.lists[0];
+  const pick = <T,>(options: readonly T[]) => pickFor(section.sid, ctx.seed, options);
   const links: Record<string, string> = {};
   const link = (key: string, href: string | undefined) => { const t = href ? linkTarget(href, ctx) : ""; if (t) links[key] = t; };
   let node: LayoutNode;
   switch (kind) {
     case "faq": {
       const qa = s.toggles.length >= 2 ? s.toggles.map(t => ({ q: oneLine(t.summary), a: plainOf(t.children) })) : items.length ? items.map(i => ({ q: i.title, a: i.text })) : (list?.items ?? []).map(i => ({ q: listLead(i.text).title, a: listLead(i.text).body || plainOf(i.children) }));
-      node = blockNode("faq", { ...head(section), title: section.title || "자주 묻는 질문", items: qa.length ? qa : [{ q: section.title, a: plainOf(section.blocks) }] }, qa.length > 6 ? "numbered" : "split");
+      node = blockNode("faq", { ...head(section), title: section.title || "자주 묻는 질문", items: qa.length ? qa : [{ q: section.title, a: plainOf(section.blocks) }] }, qa.length > 6 ? pick(["numbered", "cards"]) : pick(qa.length >= 4 ? ["split", "cards", "numbered", "two"] : ["split", "cards", "numbered"]));
       break;
     }
     case "steps": {
@@ -241,14 +257,14 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
       const rows = items.length >= 2
         ? items.map((it, i) => { const y = it.title.match(YEAR)?.[0]; return { label: y ?? `STEP ${String(i + 1).padStart(2, "0")}`, title: y ? it.title.slice(y.length).replace(/^[\s.:–—-]+/, "") || it.title : it.title.replace(/^(step|단계)?\s*\d{1,2}[.)]?\s*/i, ""), body: itemBody(it), icon: "" }; })
         : (list?.items ?? []).map((li, i) => { const y = li.text.match(YEAR)?.[0]; const lead = listLead(y ? li.text.slice(y.length).replace(/^[\s.:–—-]+/, "") : li.text); return { label: y ?? `STEP ${String(i + 1).padStart(2, "0")}`, title: lead.title, body: lead.body || plainOf(li.children), icon: "" }; });
-      node = blockNode("steps", { ...head(section), items: rows, icons: false }, yearly ? "years" : rows.length <= 4 ? "row" : "timeline");
+      node = blockNode("steps", { ...head(section), items: rows, icons: false }, yearly ? "years" : pick(rows.length <= 4 ? ["row", "cards", "timeline"] : ["timeline", "cards"]));
       if (yearly) node = { ...node, block: { ...node.block, eyebrow: section.eyebrow || "HISTORY", title: section.title || "걸어온 길" } };
       break;
     }
     case "stats": {
       const src = items.length >= 2 ? items.map(i => ({ lead: i.title, rest: i.text })) : (list?.items ?? []).map(i => ({ lead: i.text, rest: "" }));
       const rows = src.map(({ lead, rest }) => { const m = lead.replace(/\*\*/g, "").match(NUMBER_LEAD); return { value: m?.[1] ?? lead, unit: m?.[2] ?? "", label: oneLine(m?.[3] || rest || ""), icon: "" }; });
-      node = blockNode("stats", { ...head(section), items: rows, columns: Math.min(4, rows.length) });
+      node = blockNode("stats", { ...head(section), items: rows, columns: Math.min(4, rows.length) }, pick(["cards", "plain", "dark"]));
       break;
     }
     case "pricing": {
@@ -270,47 +286,49 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
     }
     case "table": {
       const t = s.tables[0];
-      node = blockNode("table", { ...head(section), columns: t.head.map(h => h.replace(/,/g, " ")).join(", "), rows: t.rows.map(r => ({ cells: t.head.map((_, i) => (r[i] ?? "").replace(/,/g, " ")).join(", ") })), style: "line", highlight: 0 }, "line");
+      node = blockNode("table", { ...head(section), columns: t.head.map(h => h.replace(/,/g, " ")).join(", "), rows: t.rows.map(r => ({ cells: t.head.map((_, i) => (r[i] ?? "").replace(/,/g, " ")).join(", ") })), style: "line", highlight: 0 }, pick(["line", "striped", "cards"]));
       break;
     }
     case "reviews": {
       const rows = s.quotes.length >= 2 ? s.quotes.map(q => ({ name: q.cite.split(/[,·|/]/)[0]?.trim() || "고객", meta: q.cite.split(/[,·|/]/).slice(1).join(" · ").trim(), text: q.text, rating: 5, image: "" }))
         : items.map(it => ({ name: it.title, meta: "", text: it.text, rating: 5, image: it.image ? img(ctx, it.image) : "" }));
-      node = blockNode("reviews", { ...head(section), items: rows, summary: false, score: "", count: "", stars: false, columns: Math.min(3, rows.length) });
+      node = blockNode("reviews", { ...head(section), items: rows, summary: false, score: "", count: "", stars: false, columns: Math.min(3, rows.length) }, pick(rows.length >= 4 ? ["grid", "slider", "quote"] : ["grid", "quote"]));
+      node = { ...node, block: { ...node.block, summary: false } };
       break;
     }
     case "quote": {
       const q = s.quotes[0];
       const [cite, role] = (q?.cite ?? "").split(/\s*[,·|]\s*/);
-      node = blockNode("quote", { text: q?.text ?? plainOf(section.blocks), cite: cite ?? "", role: role ?? "" }, "center");
+      node = blockNode("quote", { text: q?.text ?? plainOf(section.blocks), cite: cite ?? "", role: role ?? "" }, pick(["center", "left", "center"]));
       break;
     }
-    case "gallery": node = blockNode("gallery", { ...head(section), items: section.blocks.filter((b): b is BlockOf<"image"> => b.type === "image").map(b => ({ image: img(ctx, b.src), caption: b.alt })), columns: s.images.length <= 4 ? s.images.length : s.images.length % 3 === 0 ? 3 : 4, captions: section.blocks.some(b => b.type === "image" && !!b.alt) }); break;
-    case "logos": node = blockNode("logos", { ...head(section), items: section.blocks.filter((b): b is BlockOf<"image"> => b.type === "image").map(b => ({ name: b.alt || "", image: img(ctx, b.src) })), columns: Math.min(6, Math.max(3, s.images.length)) }); break;
+    case "gallery": node = blockNode("gallery", { ...head(section), items: section.blocks.filter((b): b is BlockOf<"image"> => b.type === "image").map(b => ({ image: img(ctx, b.src), caption: b.alt })), columns: s.images.length <= 4 ? s.images.length : s.images.length % 3 === 0 ? 3 : 4, captions: section.blocks.some(b => b.type === "image" && !!b.alt) }, pick(["grid", "masonry", "wide"])); break;
+    case "logos": node = blockNode("logos", { ...head(section), items: section.blocks.filter((b): b is BlockOf<"image"> => b.type === "image").map(b => ({ name: b.alt || "", image: img(ctx, b.src) })), columns: Math.min(6, Math.max(3, s.images.length)) }, pick(["box", "plain", "line"])); break;
     case "video": {
       const v = s.embeds.find(e => e.provider === "youtube" || e.provider === "vimeo")!;
       const id = youtubeId(v.url);
-      node = blockNode("video", { eyebrow: section.eyebrow, title: section.title || v.title, desc: section.desc || oneLine(plainOf(section.blocks.filter(b => b.type === "paragraph"))), cta: "", poster: id ? `https://img.youtube.com/vi/${id}/maxresdefault.jpg` : "", autoText: "" }, "contained");
+      node = blockNode("video", { eyebrow: section.eyebrow, title: section.title || v.title, desc: section.desc || oneLine(plainOf(section.blocks.filter(b => b.type === "paragraph"))), cta: "", poster: id ? `https://img.youtube.com/vi/${id}/maxresdefault.jpg` : "", autoText: "" }, pick(["contained", "split"]));
       link("play", v.url);
       break;
     }
     case "location": {
       const text = plainOf(section.blocks);
       const line = (re: RegExp) => text.split("\n").find(l => re.test(l))?.replace(/^[^:：]*[:：]\s*/, "").trim() ?? "";
-      node = blockNode("location", { ...head(section), title: section.title || "오시는 길", address: line(/주소|address|(시|도|구)\s+\S+(로|길)/i), phone: line(/전화|tel|phone|\d{2,3}-\d{3,4}-\d{4}/i), hours: line(/시간|hours|영업|운영/i), transit: text.split("\n").filter(l => /지하철|버스|역|출구|주차|subway|bus|parking/i.test(l)).join("\n"), branches: [], mapNote: "" });
+      node = blockNode("location", { ...head(section), title: section.title || "오시는 길", address: line(/주소|address|(시|도|구)\s+\S+(로|길)/i), phone: line(/전화|tel|phone|\d{2,3}-\d{3,4}-\d{4}/i), hours: line(/시간|hours|영업|운영/i), transit: text.split("\n").filter(l => /지하철|버스|역|출구|주차|subway|bus|parking/i.test(l)).join("\n"), branches: [], mapNote: "" }, pick(["left", "top"]));
       const map = s.embeds.find(e => e.provider === "map"); link("map", map?.url);
       break;
     }
-    case "team": node = blockNode("team", { ...head(section), items: items.map(it => ({ name: it.title, role: oneLine(it.text.split("\n")[0] ?? ""), bio: oneLine(it.text.split("\n").slice(1).join(" ")), image: img(ctx, it.image) })), columns: Math.min(4, items.length), bio: items.some(it => it.text.split("\n").length > 1) }); break;
+    case "team": node = blockNode("team", { ...head(section), items: items.map(it => ({ name: it.title, role: oneLine(it.text.split("\n")[0] ?? ""), bio: oneLine(it.text.split("\n").slice(1).join(" ")), image: img(ctx, it.image) })), columns: Math.min(4, items.length), bio: items.some(it => it.text.split("\n").length > 1) }, pick(["grid", "circle"])); break;
     case "split": {
       const rows = items.length >= 2
         ? items.map(it => ({ eyebrow: it.emoji, title: it.title, body: oneLine(plainOf(it.blocks.filter(b => b.type !== "image"))), cta: it.links[0]?.text ?? "", image: img(ctx, it.image) }))
         : [{ eyebrow: section.eyebrow, title: section.title, body: oneLine(plainOf(section.blocks.filter(b => b.type !== "image"))), cta: s.links[0]?.text ?? "", image: img(ctx, s.images[0] ?? "") }];
-      node = blockNode("split", { rows, alternate: rows.length > 1 });
+      node = blockNode("split", { rows }, pick(rows.length > 1 ? ["zigzag", "bigphoto", "boxed", "left"] : ["left", "bigphoto", "boxed"]));
+      if (rows.length === 1) node = { ...node, block: { ...node.block, side: pick(["left", "right"]), alternate: false } };
       (items.length >= 2 ? items.map(i => i.links[0]?.href) : [s.links[0]?.href]).forEach((h, i) => link(`rows:${i}`, h));
       break;
     }
-    case "tabs": node = blockNode("tabs", { ...head(section), items: items.map(it => ({ label: it.title, title: it.title, body: itemBody(it), image: img(ctx, it.image) })), panel: items.some(i => i.image) ? "media" : "text" }); break;
+    case "tabs": node = blockNode("tabs", { ...head(section), items: items.map(it => ({ label: it.title, title: it.title, body: itemBody(it), image: img(ctx, it.image) })), panel: items.some(i => i.image) ? "media" : "text" }, pick(items.some(i => i.image) ? ["underline", "pill", "vertical"] : ["box", "pill", "underline"])); break;
     case "board": {
       const db = s.dbs[0];
       const dateCol = db.columns.find(c => /date|날짜|일자|게시|작성/i.test(c));
@@ -324,14 +342,19 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
     }
     case "callout": {
       const c = s.callouts[0];
-      node = blockNode("callout", { icon: c.icon || { note: "📝", tip: "💡", info: "ℹ️", warning: "⚠️", danger: "⛔" }[c.tone], title: c.title || section.title, body: [c.text, plainOf(c.children)].filter(Boolean).join("\n"), cta: s.links[0]?.text ?? "", tone: c.tone }, "soft");
+      node = blockNode("callout", { icon: c.icon || { note: "📝", tip: "💡", info: "ℹ️", warning: "⚠️", danger: "⛔" }[c.tone], title: c.title || section.title, body: [c.text, plainOf(c.children)].filter(Boolean).join("\n"), cta: s.links[0]?.text ?? "", tone: c.tone }, pick(["soft", "line", "solid"]));
       link("cta", s.links[0]?.href);
       break;
     }
     case "code": { const c = s.codes[0]; node = blockNode("code", { title: section.title, lang: c.lang, code: c.code }, "dark"); break; }
     case "cta": {
       const ls = s.links;
-      node = { ...newLayoutNode("cta"), cta: { ...withCtaDefaults(undefined), layout: "center", eyebrow: cut(section.eyebrow, 40), title: cut(section.title || "지금 시작해 보세요", 80), text: cut(oneLine([section.desc, plainOf(section.blocks.filter(b => b.type === "paragraph")).replace(new RegExp(ls.map(l => l.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "$^", "g"), "")].filter(Boolean).join(" ")), 200), primary: cut(ls[0]?.text ?? "", 24), secondary: cut(ls[1]?.text ?? "", 24), contacts: [], countdown: false } };
+      // Band on 베이스 by default; the band's filled button is the page's one 포인트 CTA.
+      const look = pick(["band", "band", "banner", "split", "boxed"]);
+      const preset = ctaPresets.find(p => p.key === look)?.config ?? {};
+      // The band's text is the section's words without the link labels (those become the buttons).
+      const words = ls.reduce((text, l) => text.split(l.text).join(""), plainOf(section.blocks.filter(b => b.type === "paragraph")));
+      node = { ...newLayoutNode("cta"), cta: { ...withCtaDefaults(undefined), ...preset, eyebrow: cut(section.eyebrow, 40), title: cut(section.title || "지금 시작해 보세요", 80), text: cut(oneLine([section.desc, words].filter(Boolean).join(" ")), 200), primary: cut(ls[0]?.text ?? "", 24), secondary: cut(ls[1]?.text ?? "", 24), contacts: [], countdown: false, image: "" } };
       link("primary", ls[0]?.href); link("secondary", ls[1]?.href);
       break;
     }
@@ -349,12 +372,50 @@ export function buildSection(section: Section, kind: LayoutKind, ctx: BuildCtx):
       }
       const withImages = cards.filter(c => c.image).length;
       const n = cards.length;
-      node = { ...newLayoutNode("cards"), cards: { ...withCardsDefaults(undefined), eyebrow: cut(section.eyebrow, 40), title: cut(section.title, 80), desc: cut(section.desc, 200), more: "", headAlign: n > 3 ? "split" : "start",
-        variant: n > 8 ? "slider" : "grid", columns: n === 2 || n === 4 ? (n === 4 ? 4 : 2) : n >= 5 && n <= 6 ? 3 : Math.min(4, Math.max(1, n)), mobileMode: n > 4 ? "swipe" : "stack", media: withImages ? "top" : "none", card: withImages ? "none" : "subtle", meta: false, items: cards.slice(0, 12) } };
+      const columns = n === 2 || n === 4 ? n : n >= 5 && n <= 6 ? 3 : Math.min(4, Math.max(1, n));
+      // Photo cards: a grid, a staggered grid, titles over the photo, or a slider for many.
+      // Text cards: boxed or outlined grids, or a list when the texts run long.
+      const look = withImages ? pick(n > 6 ? ["slider", "grid", "stagger"] : n >= 3 ? ["grid", "stagger", "overlay"] : ["grid", "overlay"])
+        : pick(cards.some(c => c.text.length > 110) ? ["list", "grid"] : ["grid", "grid", "list"]);
+      const preset = cardsPresets.find(p => p.key === look)?.config ?? {};
+      node = { ...newLayoutNode("cards"), cards: { ...withCardsDefaults(undefined), ...preset, eyebrow: cut(section.eyebrow, 40), title: cut(section.title, 80), desc: cut(section.desc, 200), more: "",
+        headAlign: pick(n > 3 ? ["split", "start", "center"] : ["start", "center"]), columns: look === "list" ? 1 : look === "slider" ? Math.min(4, Math.max(3, columns)) : columns, mobileMode: look === "slider" || n > 4 ? "swipe" : "stack",
+        media: withImages ? (look === "overlay" ? "background" : look === "list" ? "left" : "top") : "none", card: withImages ? "none" : pick(["subtle", "outline"]), meta: false, items: cards.slice(0, 12) } };
+      break;
+    }
+    case "marquee": {
+      // Short keywords (or many logos) running as a band.
+      const logos = s.images.length >= 8;
+      const words = logos ? [] : (items.length >= 6 ? items.map(i => i.title) : (list?.items ?? []).map(i => i.text)).map(t => oneLine(t)).filter(Boolean);
+      node = blockNode("marquee", { eyebrow: section.eyebrow, title: logos ? section.title : "", items: logos ? section.blocks.filter((b): b is BlockOf<"image"> => b.type === "image").map(b => ({ text: b.alt, image: img(ctx, b.src) })) : words.slice(0, 16).map(text => ({ text, image: "" })) },
+        logos ? "logos" : pick(["keywords", "outline", "double", "band"]));
+      break;
+    }
+    case "promo": {
+      const c = s.callouts[0];
+      const lines = [c?.title, c?.text, ...(c ? plainOf(c.children).split("\n") : [])].map(l => oneLine(l ?? "")).filter(Boolean);
+      node = blockNode("promo", { badge: c?.icon || "EVENT", title: lines[0] ?? section.title, desc: lines.slice(1).join(" · "), cta: s.links[0]?.text ?? "", countdown: false, image: img(ctx, s.images[0] ?? "") }, pick(s.images.length ? ["split", "strip"] : ["strip", "split"]));
+      node = { ...node, block: { ...node.block, countdown: false } };
+      link("cta", s.links[0]?.href);
+      break;
+    }
+    case "section": {
+      // Side-by-side columns from the document (Notion columns) as a layout with one cell each.
+      const cols = s.columns[0]?.columns ?? [];
+      const layout = applyLayoutPreset(newLayoutNode("section"), cols.length >= 3 ? "three" : "two");
+      const cells = layout.children.map((cell, i) => ({ ...cell, children: cols[i] ? [blockNode("prose", { title: "", eyebrow: "", desc: "", more: "", md: sectionMarkdown(cols[i], ctx) })] : [] }));
+      const before = section.blocks.filter(b => b.type !== "columns");
+      node = { ...layout, name: section.title || "레이아웃", children: cells };
+      if (section.title || before.length) {
+        // A heading above the columns goes in its own band-wide prose row.
+        const lead = blockNode("prose", { ...head(section), md: sectionMarkdown(before, ctx) }, "wide");
+        node = { ...node, children: [{ ...newLayoutNode("frame"), desktop: { ...newLayoutNode("frame").desktop, padding: [0, 0, 0, 0], height: 0 }, children: [lead] }, ...cells] };
+      }
       break;
     }
     default: {
-      node = blockNode("prose", { ...head(section), md: sectionMarkdown(section.blocks, ctx) }, section.blocks.length > 8 ? "article" : undefined);
+      const long = plainOf(section.blocks).length > 1600;
+      node = blockNode("prose", { ...head(section), md: sectionMarkdown(section.blocks, ctx) }, long ? pick(["article", "two"]) : pick(["article", "wide", "article"]));
       if (!section.title) node = { ...node, block: { ...node.block, title: "", desc: "" } };
     }
   }
@@ -371,6 +432,8 @@ export type BuildOptions = {
   copy?: Record<string, { eyebrow?: string; summary?: string }>;
   images?: (src: string) => string;
   menu?: "overlay" | "expand";
+  // "다른 배치 보기": another seed draws other styles for the same document.
+  seed?: number;
 };
 
 function pickKind(section: Section, ctx: BuildCtx, opts: BuildOptions): LayoutKind {
@@ -413,8 +476,13 @@ function heroOf(page: DocPage, intro: DocBlock[], ctx: BuildCtx, opts: BuildOpti
   const ai = opts.copy?.[page.ref];
   const hero = withHeroDefaults(undefined);
   const body = para?.text ?? ai?.summary ?? "";
-  const config = { ...hero, layout: image ? (page.cover ? "overlay" : "split") : "text", media: "image", image, height: image && page.cover ? "screen" : "large", mobileHeight: image ? "large" : "medium", align: image && page.cover ? "start" : "start", scrim: "gradient",
-    surface: image ? "surface" : "subtle", eyebrow: cut(page.meta.eyebrow ?? ai?.eyebrow ?? (page.title !== siteName ? siteName : ""), 40), title: cut(page.meta.headline ?? page.title, 80), body: cut(oneLine(page.meta.description ?? body), 200),
+  // Variants by what the page has: a cover → copy over the photo; an inline image → split; none →
+  // big type on the neutral page, or a full 베이스 band with the title in 메인 (ai_surfer_club).
+  const pick = <T,>(options: readonly T[]) => pickFor(`${page.ref}:hero`, ctx.seed, options);
+  const look = page.cover && image ? "overlay" : image ? "split" : pick(["text", "color", "color"]);
+  const config = { ...hero, layout: look, media: "image", image, height: look === "overlay" || look === "color" ? "screen" : look === "split" ? "large" : "medium", mobileHeight: look === "text" ? "medium" : "large",
+    align: look === "color" ? "center" : look === "overlay" ? pick(["start", "center"]) : "start", scrim: pick(["gradient", "solid"]), mediaFirst: pick([true, false]),
+    surface: look === "color" ? "secondary" : look === "split" ? pick(["surface", "subtle", "secondary"]) : pick(["surface", "subtle"]), eyebrow: cut(page.meta.eyebrow ?? ai?.eyebrow ?? (page.title !== siteName ? siteName : ""), 40), title: cut(page.meta.headline ?? page.title, 80), body: cut(oneLine(page.meta.description ?? body), 200),
     primary: cut(linkLines[0]?.text ?? "", 24), secondary: cut(linkLines[1]?.text ?? "", 24), slides: 1, nav: "none", card: false, ticker: false } as typeof hero;
   const links: Record<string, string> = {};
   if (linkLines[0]) { const t = linkTarget(linkLines[0].href, ctx); if (t) links.primary = t; }
@@ -424,7 +492,9 @@ function heroOf(page: DocPage, intro: DocBlock[], ctx: BuildCtx, opts: BuildOpti
   nodes.push({ ...newLayoutNode("hero"), name: "첫 화면", hero: config, src: { id: `${pid(page.ref)}:hero` }, ...(Object.keys(links).length ? { links } : {}) });
   // Intro text beyond the first paragraph is kept as a short prose section after the hero.
   const used = new Set<DocBlock>([para, callout].filter(Boolean) as DocBlock[]);
-  const rest = intro.filter(b => !used.has(b) && b.type !== "image" && !(b.type === "paragraph" && b.links.length && b.links.length === linkLines.length && b.links.every(l => b.text.includes(l.text)) && b.text.length <= 80));
+  // A table of contents (a list of in-page links only) is left out: the site has its own menu.
+  const tocList = (b: DocBlock) => b.type === "list" && b.items.length >= 3 && b.items.every(i => /^\[[^\]]+\]\(#[^)]*\)$/.test(i.md.trim()));
+  const rest = intro.filter(b => !used.has(b) && b.type !== "image" && !tocList(b) && !(b.type === "paragraph" && b.links.length && b.links.length === linkLines.length && b.links.every(l => b.text.includes(l.text)) && b.text.length <= 80));
   if (rest.length && plainOf(rest).length > 40) nodes.push({ ...blockNode("prose", { title: "", eyebrow: "", desc: "", more: "", md: sectionMarkdown(rest, ctx) }, "article"), name: "소개 글", src: { id: `${pid(page.ref)}:intro` } });
   return { nodes };
 }
@@ -510,7 +580,7 @@ export function buildSite(source: DocSource, opts: BuildOptions = {}): SiteDocum
     return top === source.root ? [{ label: root.title, path: "/", ref: source.root, depth: 0 }] : subtree(top, 0);
   };
 
-  const ctxFor = (page: DocPage, position: number, total: number): BuildCtx => ({ page, source, href, position, total, images });
+  const ctxFor = (page: DocPage, position: number, total: number): BuildCtx => ({ page, source, href, position, total, images, seed: opts.seed });
   const pageIds = new Map(order.map(o => [o.ref, newPageId()]));
   const pages: SitePage[] = [];
   let oneSiteMenu: { label: string; href: string; children: never[] }[] | null = null;
@@ -532,7 +602,12 @@ export function buildSite(source: DocSource, opts: BuildOptions = {}): SiteDocum
         let node = buildSection(section, k, ctx);
         if (opts.overrides?.[section.sid]) node = { ...node, src: { id: section.sid, kind: opts.overrides[section.sid] } };
         // Background rhythm: alternate plain and tinted, CTAs on the brand color, numbers dark.
-        node = k === "cta" ? node : k === "stats" ? paint(node, "inverse") : paint(node, SURFACES[bodyIndex++ % 2]);
+        // Color rhythm (60-30-10): neutral bands alternate; one section near the middle of a longer
+        // page sits on a 베이스 band; bands that bring their own color (CTA, marquee, event strip,
+        // a dark preset) keep it.
+        const own = ["cta", "marquee", "promo", "section"].includes(k) || node.block?.surface === "inverse" || node.block?.surface === "secondary";
+        const baseBand = parts.length >= 4 && section.index === Math.floor(parts.length / 2) && ["cards", "steps", "reviews", "faq", "split", "stats", "quote", "tabs", "team"].includes(k);
+        node = own ? node : baseBand ? paint(node, "secondary") : paint(node, SURFACES[bodyIndex++ % 2]);
         nodes.push(node);
       }
       if (ref === source.root && !navItems.length) oneSiteMenu = parts.filter(p => p.title).slice(0, 7).map(p => ({ label: p.title, href: `#${p.anchor}`, children: [] }));

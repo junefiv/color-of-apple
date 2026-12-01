@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileArchive, FileText, Link2, Loader2, Palette, Sparkles, X } from "lucide-react";
+import { FileArchive, FileText, GitBranch, Link2, Loader2, Palette, Sparkles, X } from "lucide-react";
 import { IMPORT_ERRORS, importFiles, importNotion, importText, importUrl, refine, siteFrom, type Imported } from "@/lib/doc/client";
 import type { SiteDocument } from "@/lib/site";
 
@@ -11,7 +11,7 @@ import type { SiteDocument } from "@/lib/site";
 type Tab = "notion" | "files" | "url" | "paste";
 const TABS: { key: Tab; label: string; icon: typeof FileText }[] = [
   { key: "notion", label: "노션 링크", icon: Link2 }, { key: "files", label: "파일 · zip", icon: FileArchive },
-  { key: "url", label: "문서 주소", icon: Link2 }, { key: "paste", label: "붙여넣기", icon: FileText },
+  { key: "url", label: "깃허브", icon: GitBranch }, { key: "paste", label: "붙여넣기", icon: FileText },
 ];
 const SAMPLE = `# 모퉁이 꽃집
 
@@ -129,8 +129,8 @@ export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImport
         <p className="dk-import-alt">폴더가 페이지 구조가 돼요. <code>index.md</code>나 <code>README.md</code>가 첫 페이지, 같은 폴더의 다른 문서는 하위 페이지예요. 파일 이름 앞 숫자(<code>01-</code>)로 순서를 정할 수 있어요.</p>
       </div>}
       {tab === "url" && <div className="dk-import-pane">
-        <label className="lb-start-name"><span>마크다운 문서 주소</span><input type="url" value={url} placeholder="https://github.com/…/README.md" onChange={e => setUrl(e.target.value)} />
-          <small>깃허브 파일 · gist · HackMD 주소를 그대로 넣어도 원문을 찾아 읽어요. 주소를 기억해 두었다가 ‘동기화’를 누르면 다시 읽어요.</small></label>
+        <label className="lb-start-name"><span>깃허브 저장소 주소</span><input type="url" value={url} placeholder="https://github.com/owner/repo" onChange={e => setUrl(e.target.value)} />
+          <small>저장소 주소만 넣으면 README를 찾아 첫 페이지로 만들고, README가 링크한 문서들은 하위 페이지와 메뉴가 돼요. 폴더 주소(…/tree/main/docs)나 파일 주소도 돼요. 공개 저장소만 읽을 수 있고, ‘동기화’를 누르면 다시 읽어요.</small></label>
       </div>}
       {tab === "paste" && <div className="dk-import-pane">
         <label className="lb-start-name"><span>마크다운</span><textarea rows={12} value={text} placeholder={"# 제목\n\n소개 문장\n\n## 섹션\n\n### 항목"} onChange={e => setText(e.target.value)} /></label>

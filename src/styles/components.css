@@ -57,8 +57,8 @@
 .sc-head[data-align=center]{align-items:center;text-align:center}
 .sc-head[data-align=center]>div{justify-items:center}
 .sc-head[data-align=split]{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:32px}
-.sc-eyebrow{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--sc-accent)}
-.sc-head h2{margin:0;font-size:44px;line-height:1.2;font-weight:750;letter-spacing:-.03em}
+.sc-eyebrow{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--sc-mark,var(--sc-accent))}
+.sc-head h2{margin:0;font-size:44px;line-height:1.2;font-weight:750;letter-spacing:-.03em;color:var(--sc-title,inherit)}
 .sc-head p{margin:0;font-size:17px;line-height:1.6;color:var(--sc-muted)}
 .sc-more{display:inline-flex;align-items:center;gap:4px;font-size:15px;font-weight:650;white-space:nowrap}
 .sc-viewport{min-width:0}

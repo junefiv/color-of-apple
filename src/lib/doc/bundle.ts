@@ -28,10 +28,10 @@ export function normalizePath(path: string): string {
 const resolve = (from: string, href: string) => normalizePath(`${dirOf(from)}/${decodeHref(href)}`);
 
 // Strips a single wrapping folder (zips usually hold one) and OS junk.
-function tidy(files: BundleFile[]): BundleFile[] {
+function tidy(files: BundleFile[], keepFolders = false): BundleFile[] {
   const kept = files.map(f => ({ ...f, path: normalizePath(f.path) })).filter(f => f.path && !/(^|\/)(__MACOSX|\.git|\.obsidian|node_modules|\.trash)(\/|$)/.test(f.path) && !baseOf(f.path).startsWith("."));
   const tops = new Set(kept.map(f => f.path.split("/")[0]));
-  if (tops.size === 1 && kept.every(f => f.path.includes("/"))) { const top = [...tops][0]; return kept.map(f => ({ ...f, path: f.path.slice(top.length + 1) })); }
+  if (!keepFolders && tops.size === 1 && kept.every(f => f.path.includes("/"))) { const top = [...tops][0]; return kept.map(f => ({ ...f, path: f.path.slice(top.length + 1) })); }
   return kept;
 }
 
@@ -50,8 +50,10 @@ function csvRows(text: string): string[][] {
   return rows.filter(r => r.some(c => c.trim()));
 }
 
-export function readBundle(input: BundleFile[], options: { kind?: SourceKind; label?: string; images?: Set<string> } = {}): DocSource {
-  const files = tidy(input);
+// `root` forces the first page (a GitHub start file); `external` gives an address for links to files
+// the bundle does not hold (else they become plain text); `keepFolders` keeps paths as given.
+export function readBundle(input: BundleFile[], options: { kind?: SourceKind; label?: string; images?: Set<string>; root?: string; external?: (path: string) => string; keepFolders?: boolean } = {}): DocSource {
+  const files = tidy(input, options.keepFolders);
   const byPath = new Map(files.map(f => [f.path, f]));
   const mdFiles = files.filter(f => isMd(f.path));
   const pages: Record<string, DocPage> = {};
@@ -139,11 +141,13 @@ export function readBundle(input: BundleFile[], options: { kind?: SourceKind; la
 
   // Root: a top-level index/README, else the only top-level file, else a synthetic home.
   const top = mdFiles.filter(f => !dirOf(f.path));
-  let root = top.find(f => isIndex(f.path))?.path ?? (top.length === 1 ? top[0].path : "");
+  let root = options.root && pages[options.root] ? options.root : top.find(f => isIndex(f.path))?.path ?? (top.length === 1 ? top[0].path : "");
   if (!root) {
     root = "__home__";
     pages[root] = { ref: root, title: options.label || "홈", icon: "", cover: "", meta: {}, blocks: [], children: [] };
   }
+  // A page titled like the home page (a translated README) is told apart by its file name.
+  for (const page of Object.values(pages)) if (page.ref !== root && pages[root] && page.title === pages[root].title) page.title = `${page.title} (${cleanName(stem(page.ref))})`;
   // Rows of a database stay children of the database's page, not of the folder chain.
   const dbRowRefs = new Set(Object.values(pages).flatMap(p => p.blocks.flatMap(b => b.type === "database" ? b.rows.map(r => r.ref) : [])));
   for (const page of Object.values(pages)) {
@@ -153,10 +157,26 @@ export function readBundle(input: BundleFile[], options: { kind?: SourceKind; la
   }
   // Children follow explicit order, then the order the parent links them in, then name.
   for (const page of Object.values(pages)) {
-    const linked = page.blocks.flatMap(function refs(b): string[] { return b.type === "page" ? [b.ref] : b.type === "database" ? b.rows.map(r => r.ref) : b.type === "callout" || b.type === "toggle" ? b.children.flatMap(refs) : b.type === "columns" ? b.columns.flat().flatMap(refs) : []; });
+    // Links in reading order: lone page links, database rows, and links inside sentences and lists.
+    const inline = (md: string) => [...md.matchAll(/\]\(page:([^)\s]+)\)/g)].map(m => m[1]);
+    const linked = page.blocks.flatMap(function refs(b): string[] { return b.type === "page" ? [b.ref] : b.type === "database" ? b.rows.map(r => r.ref) : b.type === "paragraph" ? inline(b.md) : b.type === "list" ? b.items.flatMap(it => [...inline(it.md), ...it.children.flatMap(refs)]) : b.type === "callout" ? [...inline(b.md), ...b.children.flatMap(refs)] : b.type === "toggle" ? b.children.flatMap(refs) : b.type === "columns" ? b.columns.flat().flatMap(refs) : []; });
     page.children.sort((a, b) => (order.get(a) ?? 1000) - (order.get(b) ?? 1000) || (linked.indexOf(a) + 1 || 1e6) - (linked.indexOf(b) + 1 || 1e6) || pages[a].title.localeCompare(pages[b].title, "ko"));
-    // Page links that point at no page in the bundle (a moved file) are dropped from the tree but kept as text.
-    page.blocks = page.blocks.map(b => b.type === "page" && !pages[b.ref] ? { type: "paragraph", text: b.title, md: b.title, links: [] } : b.type === "page" ? { ...b, title: b.title || pages[b.ref].title, icon: pages[b.ref].icon } : b);
+    // Page links that point at no page in the bundle (a moved file, a file not fetched) leave the tree:
+    // they link to `external` when given, else they are kept as text.
+    page.blocks = page.blocks.map((b): DocBlock => {
+      if (b.type !== "page") return b;
+      if (pages[b.ref]) return { ...b, title: b.title || pages[b.ref].title, icon: pages[b.ref].icon };
+      const href = options.external?.(b.ref);
+      const title = b.title || cleanName(stem(b.ref));
+      return href ? { type: "paragraph", text: title, md: `[${title}](${href})`, links: [{ text: title, href }] } : { type: "paragraph", text: title, md: title, links: [] };
+    });
+    const fixMd = (md: string) => md
+      .replace(/\[([^\]]*)\]\(page:([^)\s]+)\)/g, (m, text: string, ref: string) => pages[ref] ? m : options.external ? `[${text}](${options.external(ref)})` : text)
+      // Other relative links (source files, folders) point at the source's own address when it has one.
+      .replace(/(!?)\[([^\]]*)\]\((?!page:|bundle:|[a-z][a-z0-9+.-]*:|#|\/\/)([^)\s]+)\)/gi, (m, bang: string, text: string, href: string) => bang || !options.external ? m : `[${text}](${options.external(resolve(page.ref, href))})`);
+    const fixAll = (list: DocBlock[]): DocBlock[] => list.map(b => b.type === "paragraph" ? { ...b, md: fixMd(b.md) } : b.type === "list" ? { ...b, items: b.items.map(i => ({ ...i, md: fixMd(i.md), children: fixAll(i.children) })) }
+      : b.type === "callout" ? { ...b, md: fixMd(b.md), children: fixAll(b.children) } : b.type === "toggle" ? { ...b, children: fixAll(b.children) } : b.type === "columns" ? { ...b, columns: b.columns.map(fixAll) } : b);
+    page.blocks = fixAll(page.blocks);
   }
   // A synthetic home lists its pages so it is never empty.
   if (root === "__home__") pages[root].blocks = pages[root].children.map(ref => ({ type: "page", ref, title: pages[ref].title, icon: pages[ref].icon }));

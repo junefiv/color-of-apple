@@ -60,8 +60,8 @@ const promo: BlockSpec = { kind: "promo", name: "이벤트 배너", group: "본�
     { part: "count", title: "남은 시간", fields: [chk("countdown", "카운트다운"), t("countLabel", "카운트다운 문구", 30), t("countValues", "숫자 (쉼표)", 40), t("countUnits", "단위 (쉼표)", 40)] },
     { part: "layout", title: "모양", fields: [seg("layout", "모양", [["strip", "한 줄 띠"], ["card", "이미지 카드"], ["split", "글 + 이미지"]]), chk("close", "닫기 버튼")] },
     style(rng("radius", "모서리", 0, 32))],
-  defaults: () => ({ badge: "EVENT", title: "가을 맞이 최대 40% 할인", desc: "11월 30일까지 · 회원 전용", cta: "혜택 보기", image: "", countdown: true, countLabel: "종료까지", countValues: "03, 14, 27, 50", countUnits: "일, 시간, 분, 초", layout: "strip", close: false, surface: "primary", accent: "primary", radius: 20 }),
-  presets: [P("strip", "한 줄 띠", "얇은 이벤트 띠 · 카운트다운", { layout: "strip", countdown: true, surface: "primary" }), P("card", "이미지 카드", "사진 위 이벤트 문구", { layout: "card", countdown: false, surface: "inverse" }),
+  defaults: () => ({ badge: "EVENT", title: "가을 맞이 최대 40% 할인", desc: "11월 30일까지 · 회원 전용", cta: "혜택 보기", image: "", countdown: true, countLabel: "종료까지", countValues: "03, 14, 27, 50", countUnits: "일, 시간, 분, 초", layout: "strip", close: false, surface: "secondary", accent: "primary", radius: 20 }),
+  presets: [P("strip", "한 줄 띠", "얇은 이벤트 띠 · 카운트다운", { layout: "strip", countdown: true, surface: "secondary" }), P("card", "이미지 카드", "사진 위 이벤트 문구", { layout: "card", countdown: false, surface: "inverse" }),
     P("split", "글 + 이미지", "왼쪽 글 · 오른쪽 사진", { layout: "split", countdown: true, surface: "subtle" })],
 };
 
@@ -142,7 +142,7 @@ const onboarding: BlockSpec = { kind: "onboarding", name: "온보딩", group: "�
     { part: "buttons", title: "버튼", fields: [t("primary", "다음 버튼", 20), t("last", "마지막 버튼", 20), t("skip", "건너뛰기", 12, { placeholder: "비우면 숨김" })] },
     style()],
   defaults: () => ({ items: repeat(3, i => ({ title: pick(["필요한 것만 쏙", "가까운 매장에서 바로", "혜택은 놓치지 않게"], i), body: pick(["관심사에 맞춘 추천을 받아보세요.", "주문하고 30분 안에 픽업해요.", "알림을 켜면 쿠폰을 먼저 보내 드려요."], i), image: "" })), current: 1, primary: "다음", last: "시작하기", skip: "건너뛰기", surface: "surface", accent: "primary" }),
-  presets: [P("light", "밝은 온보딩", "그림 + 점 + 다음", { surface: "surface" }), P("brand", "브랜드 컬러", "메인 컬러 배경", { surface: "primary" })],
+  presets: [P("light", "밝은 온보딩", "그림 + 점 + 다음", { surface: "surface" }), P("brand", "베이스 컬러", "베이스 배경", { surface: "secondary" })],
 };
 
 const auth: BlockSpec = { kind: "auth", name: "로그인 · 회원가입", group: "앱 패턴", note: "아이디 · 비밀번호 · 간편 로그인", place: "flow",

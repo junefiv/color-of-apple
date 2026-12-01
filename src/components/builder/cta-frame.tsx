@@ -10,7 +10,9 @@ import { iconMap } from "./icons";
 export function CtaFrame({ config, mobile }: { config: CtaConfig; mobile: boolean }) {
   // With a background image the copy reads light-on-dark whatever the surface role is.
   const onImage = !!config.image && config.layout !== "split";
-  const style = { ...surfaceVars("ct", onImage ? "transparent" : config.surface, config.accent), "--ct-radius": `${config.buttonRadius}px` } as CSSProperties;
+  // The band's filled button is the screen's one CTA: 포인트 (ai_surfer_club), with its own readable label.
+  const vars = surfaceVars("ct", onImage ? "transparent" : config.surface, config.accent);
+  const style = { ...vars, ...(onImage ? {} : { "--ct-accent": vars["--sc-cta"], "--ct-accent-on": vars["--sc-cta-on"] }), "--ct-radius": `${config.buttonRadius}px` } as CSSProperties;
   const copy = <div className="ct-copy">
     {config.eyebrow && <span className="ct-eyebrow" data-edit="eyebrow">{config.eyebrow}</span>}
     <h2 data-edit="title">{config.title || "제목"}</h2>

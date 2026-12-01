@@ -62,7 +62,7 @@ export const heroPresets: HeroPreset[] = [
   { key: "ticker", name: "티커 띠", note: "아래로 흐르는 키워드", config: { layout: "overlay", media: "image", height: "large", mobileHeight: "large", align: "center", scrim: "solid", slides: 1, nav: "none", card: false, ticker: true } },
   { key: "split", name: "좌우 분할", note: "카피와 버튼 · 이미지 반반", config: { layout: "split", height: "large", mobileHeight: "medium", align: "start", surface: "surface", slides: 1, nav: "none", card: false, ticker: false, mediaFirst: false } },
   { key: "text", name: "텍스트만", note: "이미지 없이 큰 헤드라인", config: { layout: "text", height: "medium", mobileHeight: "medium", align: "start", surface: "surface", slides: 1, nav: "none", card: false, ticker: false } },
-  { key: "brand", name: "브랜드 컬러", note: "Primary 단색 전체 화면", config: { layout: "color", height: "screen", mobileHeight: "screen", align: "center", surface: "primary", slides: 1, nav: "none", card: false, ticker: false } },
+  { key: "brand", name: "베이스 컬러", note: "베이스 단색 전체 화면 · 제목은 메인", config: { layout: "color", height: "screen", mobileHeight: "screen", align: "center", surface: "secondary", slides: 1, nav: "none", card: false, ticker: false } },
   { key: "band", name: "띠 배너", note: "낮은 와이드 슬라이드", config: { layout: "band", media: "image", height: "band", mobileHeight: "band", align: "start", scrim: "gradient", slides: 5, nav: "fraction", card: false, ticker: false } },
 ];
 
@@ -85,16 +85,19 @@ export function heroHeight(config: HeroConfig, mobile: boolean, viewport: number
 export function heroColorVars(config: HeroConfig): Record<string, string> {
   const onMedia = config.layout === "overlay" || config.layout === "band";
   const [bg, fg, muted, line] = onMedia ? surfaceColors.transparent : surfaceColors[config.surface];
-  const chosen = `var(--color-${config.accent}-default)`, chosenOn = `var(--color-${config.accent}-on,#fff)`;
-  // Media and dark roles can't guarantee contrast with an arbitrary accent, so the button there
-  // takes the copy color instead; the chosen accent drives buttons on light surfaces only.
+  // `--hr-accent-chosen` keeps the picked accent for small marks; buttons follow the placement below.
+  const chosen = `var(--color-${config.accent}-default)`;
   const light = !onMedia && isLightSurface(config.surface);
   const pinned: Record<Exclude<HeroButtonColor, "auto">, [string, string]> = {
     primary: ["var(--color-primary-default)", "var(--color-primary-on,#fff)"], secondary: ["var(--color-secondary-default)", "var(--color-secondary-on,#fff)"],
     accent: ["var(--color-accent-default)", "var(--color-accent-on,#fff)"], light: [surfaceColors.surface[0], surfaceColors.surface[1]], dark: [surfaceColors.inverse[0], surfaceColors.inverse[1]],
   };
-  const [button, buttonOn] = config.buttonColor === "auto" ? [light ? chosen : fg, light ? chosenOn : onMedia ? "var(--color-text-primary,#303039)" : bg] : pinned[config.buttonColor];
-  return { "--hr-bg": bg, "--hr-fg": fg, "--hr-muted": muted, "--hr-line": line, "--hr-accent": button, "--hr-accent-on": buttonOn, "--hr-accent-chosen": chosen, "--hr-radius": `${config.buttonRadius}px` };
+  // "auto" makes the hero button the screen's one filled CTA: 포인트 (ai_surfer_club), unless copy sits on media.
+  const [button, buttonOn] = config.buttonColor === "auto" ? (onMedia ? [fg, "var(--color-text-primary,#303039)"] : ["var(--color-cta-default,var(--color-primary-default))", "var(--color-cta-on,var(--color-primary-on,#fff))"]) : pinned[config.buttonColor];
+  // The title is 메인: readable 메인 on the neutral page, 메인 on a 베이스 band; the eyebrow is a small 포인트 mark.
+  const title = onMedia ? fg : light ? "var(--color-title,currentColor)" : config.surface === "secondary" ? `var(--color-base-title,${fg})` : fg;
+  const eyebrow = onMedia ? muted : light ? "var(--color-accent-text,var(--color-primary-default))" : config.surface === "secondary" ? `var(--color-base-title,${fg})` : muted;
+  return { "--hr-bg": bg, "--hr-fg": fg, "--hr-muted": muted, "--hr-line": line, "--hr-accent": button, "--hr-accent-on": buttonOn, "--hr-accent-chosen": chosen, "--hr-radius": `${config.buttonRadius}px`, "--hr-title": title, "--hr-eyebrow": eyebrow };
 }
 
 const options: { [K in keyof HeroConfig]?: readonly string[] } = {

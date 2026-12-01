@@ -12,7 +12,7 @@ describe("hero config", () => {
   it("keeps the user's copy when a preset is applied", () => {
     const own = { ...defaultHero(), title: "사과의 색", primary: "시작하기", accent: "secondary" as const };
     const next = applyHeroPreset(own, heroPresets.find(p => p.key === "brand")!);
-    expect(next).toMatchObject({ title: "사과의 색", primary: "시작하기", accent: "secondary", layout: "color", surface: "primary" });
+    expect(next).toMatchObject({ title: "사과의 색", primary: "시작하기", accent: "secondary", layout: "color", surface: "secondary" });
   });
   it("rejects unknown options, transparent surfaces, bad slide counts and long copy", () => {
     expect(validHeroConfig({ ...defaultHero(), layout: "carousel" })).toBe(false);
@@ -26,14 +26,20 @@ describe("hero config", () => {
     expect(heroHeight({ ...defaultHero(), mobileHeight: "medium" }, true, 667)).toBe(400);
     expect(heroHeight({ ...defaultHero(), height: "band" }, false, 1024)).toBe(320);
   });
-  it("reads light over media and inverts the button on dark surfaces", () => {
+  it("reads light over media and places 메인 · 포인트 per ai_surfer_club off media", () => {
     expect(heroColorVars(defaultHero())["--hr-fg"]).toBe("var(--color-text-inverse,#fff)");
     expect(heroColorVars(defaultHero())["--hr-accent"]).toBe("var(--color-text-inverse,#fff)");
     expect(heroColorVars(defaultHero())["--hr-accent-on"]).toBe("var(--color-text-primary,#303039)");
-    const brand = heroColorVars({ ...defaultHero(), layout: "color", surface: "primary" });
-    expect(brand["--hr-accent"]).toBe("var(--color-primary-on,#fff)");
-    expect(brand["--hr-accent-on"]).toBe("var(--color-primary-default,#303039)");
-    expect(heroColorVars({ ...defaultHero(), layout: "text", surface: "subtle", accent: "accent" })["--hr-accent"]).toBe("var(--color-accent-default)");
+    // Off media the button is the screen's one filled CTA (포인트), the title 메인, the eyebrow a 포인트 mark.
+    const base = heroColorVars({ ...defaultHero(), layout: "color", surface: "secondary" });
+    expect(base["--hr-accent"]).toBe("var(--color-cta-default,var(--color-primary-default))");
+    expect(base["--hr-accent-on"]).toBe("var(--color-cta-on,var(--color-primary-on,#fff))");
+    expect(base["--hr-title"]).toBe("var(--color-base-title,var(--color-secondary-on,#fff))");
+    const plain = heroColorVars({ ...defaultHero(), layout: "text", surface: "subtle" });
+    expect(plain["--hr-title"]).toBe("var(--color-title,currentColor)");
+    expect(plain["--hr-eyebrow"]).toBe("var(--color-accent-text,var(--color-primary-default))");
+    // A color picked by hand still wins over the placement.
+    expect(heroColorVars({ ...defaultHero(), layout: "text", surface: "subtle", buttonColor: "accent" })["--hr-accent"]).toBe("var(--color-accent-default)");
   });
   it("stores hero settings only on hero nodes and never nests frames inside", () => {
     const hero = newLayoutNode("hero");

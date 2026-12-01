@@ -36,7 +36,7 @@ export const footerPresets: FooterPreset[] = [
   { key: "info", name: "정보형", note: "로고 · 정책 링크 · 사업자 정보", config: { layout: "info", surface: "subtle", lead: "none", sitemap: false, familySite: false, mobileColumns: "stack" } },
   { key: "columns", name: "사이트맵 열", note: "헤더 메뉴를 열로 · 모바일 아코디언", config: { layout: "columns", surface: "inverse", lead: "none", sitemap: true, familySite: true, mobileColumns: "accordion" } },
   { key: "cta", name: "CTA 얹은 푸터", note: "위에 문의 블록 · 아래 정보", config: { layout: "columns", surface: "surface", lead: "cta", sitemap: true, mobileColumns: "two" } },
-  { key: "brand", name: "브랜드 컬러", note: "메인 컬러 배경 · 슬로건", config: { layout: "columns", surface: "primary", lead: "slogan", leadTitle: "Your next favorite brand", sitemap: true, mobileColumns: "accordion" } },
+  { key: "brand", name: "베이스 컬러", note: "베이스 배경 · 슬로건", config: { layout: "columns", surface: "secondary", lead: "slogan", leadTitle: "Your next favorite brand", sitemap: true, mobileColumns: "accordion" } },
   { key: "newsletter", name: "뉴스레터", note: "이메일 구독 입력 · 정보", config: { layout: "info", surface: "subtle", lead: "newsletter", leadTitle: "새 소식을 메일로 받아보세요", leadCta: "구독하기", sitemap: false, mobileColumns: "stack" } },
   { key: "minimal", name: "한 줄", note: "© · 링크 · SNS · 맨 위로", config: { layout: "minimal", surface: "surface", lead: "none", sitemap: false, familySite: false } },
   { key: "poster", name: "대형 워드마크", note: "아래를 가득 채우는 이름", config: { layout: "poster", surface: "inverse", lead: "slogan", leadTitle: "Thoughts become worlds", sitemap: true, mobileColumns: "two" } },

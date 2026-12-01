@@ -9,7 +9,7 @@
 .bk-media{display:grid;place-items:center;align-content:center;gap:6px;min-height:0;overflow:hidden;border-radius:var(--bk-radius,16px);color:var(--bk-muted);font-size:12px;background:linear-gradient(135deg,color-mix(in oklab,var(--color-primary-default,#555) 28%,transparent),color-mix(in oklab,var(--color-secondary-default,#777) 20%,transparent))}
 .bk-media:has(img){display:block}
 .bk-media img{display:block;width:100%;height:100%;object-fit:cover}
-.bk-eyebrow{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--bk-accent)}
+.bk-eyebrow{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--sc-mark,var(--bk-accent))}
 .bk-copy{display:grid;align-content:center;justify-items:start;gap:14px}
 .bk-copy h2,.bk-copy h3{margin:0;line-height:1.25;font-weight:750;letter-spacing:-.02em}
 .bk-copy h2{font-size:44px}
@@ -19,7 +19,7 @@
 .bk-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 24px;border-radius:var(--bk-btn-radius,999px);background:var(--bk-btn-bg,var(--bk-accent));color:var(--bk-btn-fg,var(--bk-accent-on));box-shadow:var(--bk-btn-ring,none);font-size:15px;font-weight:650;white-space:nowrap}
 .bk-ghost{background:none;color:var(--bk-fg);box-shadow:inset 0 0 0 1px var(--bk-line)}
 .bk-btn-sm{height:36px;padding:0 14px;font-size:13px}
-.bk-tag{display:inline-flex;flex:none;align-self:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;font-style:normal;white-space:nowrap;background:var(--bk-tint);color:var(--bk-accent)}
+.bk-tag{display:inline-flex;flex:none;align-self:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;font-style:normal;white-space:nowrap;background:var(--sc-mark-bg,var(--bk-tint));color:var(--sc-mark,var(--bk-accent))}
 .bk-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .bk-checkbox{display:inline-block;flex:none;width:18px;height:18px;margin-right:8px;border-radius:5px;vertical-align:middle;box-shadow:inset 0 0 0 1.5px var(--bk-line)}
 .bk-chips,.bk-cats{display:flex;flex-wrap:wrap;gap:8px}

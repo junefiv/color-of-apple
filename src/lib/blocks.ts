@@ -45,7 +45,7 @@ const marquee: BlockSpec = { kind: "marquee", name: "흐르는 띠", group: "본
   defaults: () => ({ items: Array.from({ length: 8 }, (_, i) => ({ text: ["BRAND", "STUDIO", "PARTNER", "COMPANY", "LABS", "GROUP", "MEDIA", "WORKS"][i], image: "" })), kind: "logo", rows: "1", direction: "left", speed: 30, size: 28, separator: "none", outline: false, fade: true, eyebrow: "", title: "", surface: "surface", accent: "primary" }),
   presets: [P("logos", "클라이언트 로고", "로고가 한 줄로 흐름", { kind: "logo", rows: "1", size: 28, separator: "none", surface: "surface" }), P("keywords", "큰 키워드", "큰 글씨 · ✦ 구분", { kind: "text", size: 96, separator: "star", outline: false }),
     P("outline", "외곽선 글씨", "속이 빈 큰 글씨", { kind: "text", size: 120, separator: "dot", outline: true }), P("double", "두 줄 반대 방향", "위아래 줄이 엇갈려 흐름", { kind: "text", rows: "2", size: 56, separator: "slash" }),
-    P("band", "브랜드 컬러 띠", "메인 컬러 배경 띠", { kind: "text", size: 40, separator: "star", surface: "primary" })],
+    P("band", "베이스 컬러 띠", "베이스 배경 띠", { kind: "text", size: 40, separator: "star", surface: "secondary" })],
 };
 
 const subhero: BlockSpec = { kind: "subhero", name: "서브 페이지 상단", group: "정보 · 서브 페이지", note: "페이지 제목 · 경로 · 하위 탭", place: "flow",
@@ -56,7 +56,7 @@ const subhero: BlockSpec = { kind: "subhero", name: "서브 페이지 상단", g
     style(),
   ],
   defaults: () => ({ title: "회사소개", desc: "", path: "홈 > 회사소개 > 연혁", crumbs: true, showTabs: true, tabs: ["인사말", "연혁", "비전", "오시는 길"].map(label => ({ label })), tabStyle: "underline", activeTab: 2, bg: "image", image: "", align: "center", height: 360, surface: "inverse", accent: "primary" }),
-  presets: [P("image", "이미지 배너", "사진 위 제목 · 아래 탭", { bg: "image", align: "center", height: 360, tabStyle: "underline", surface: "inverse" }), P("color", "브랜드 컬러", "메인 컬러 배경 · 가운데 제목", { bg: "color", surface: "primary", align: "center", height: 300 }),
+  presets: [P("image", "이미지 배너", "사진 위 제목 · 아래 탭", { bg: "image", align: "center", height: 360, tabStyle: "underline", surface: "inverse" }), P("color", "베이스 컬러", "베이스 배경 · 가운데 제목", { bg: "color", surface: "secondary", align: "center", height: 300 }),
     P("plain", "글자만", "배경 없이 왼쪽 큰 제목", { bg: "plain", surface: "surface", align: "start", height: 240, tabStyle: "pill" }), P("boxtabs", "칸 나눔 탭", "아래 탭이 칸으로 꽉 참", { bg: "image", tabStyle: "box", height: 320, surface: "inverse" })],
 };
 

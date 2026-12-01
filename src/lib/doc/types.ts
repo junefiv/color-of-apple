@@ -40,7 +40,7 @@ export type DocPage = {
   children: string[];
 };
 
-export type SourceKind = "markdown" | "zip" | "notion" | "url";
+export type SourceKind = "markdown" | "zip" | "notion" | "url" | "github";
 export type DocSource = { kind: SourceKind; label: string; root: string; pages: Record<string, DocPage> };
 
 export const plainOf = (blocks: DocBlock[]): string => blocks.map(b => {

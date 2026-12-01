@@ -17,8 +17,8 @@
 .hr[data-layout=text] .hr-copy,.hr[data-layout=color] .hr-copy{max-width:1100px}
 .hr[data-align=center] .hr-copy{align-items:center}
 .hr[data-align=end] .hr-copy{align-items:flex-end}
-.hr-eyebrow{font-size:14px;font-weight:650;letter-spacing:.14em;color:var(--hr-muted)}
-.hr-title{margin:0;font-size:64px;line-height:1.12;font-weight:750;letter-spacing:-.03em;color:inherit;white-space:pre-line}
+.hr-eyebrow{font-size:14px;font-weight:650;letter-spacing:.14em;color:var(--hr-eyebrow,var(--hr-muted))}
+.hr-title{margin:0;font-size:64px;line-height:1.12;font-weight:750;letter-spacing:-.03em;color:var(--hr-title,inherit);white-space:pre-line}
 .hr[data-layout=text] .hr-title,.hr[data-layout=color] .hr-title{font-size:96px;line-height:1.05}
 .hr-text{margin:0;max-width:560px;font-size:19px;line-height:1.6;color:var(--hr-muted)}
 .hr-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}

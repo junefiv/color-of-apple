@@ -92,3 +92,24 @@
 .dk-import-steps a{color:#4b4bd6;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .dk-import-steps code,.dk-import-warn code{padding:1px 5px;border-radius:4px;background:#ececf2;font-size:11.5px}
 .dk-import-warn{color:#b45309!important}
+
+/* Full-window preview (layout-builder.tsx): the page as visitors see it, links working. */
+.lb-preview-open{display:inline-flex;align-items:center;gap:5px;margin-right:6px;padding:5px 11px;border:1px solid #e1e1e8;border-radius:999px;background:#fff;color:#3c3c46;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.lb-preview-open:hover{background:#f3f3f7}
+.lb-preview-open:disabled{opacity:.5;cursor:default}
+.lb-preview{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#ececf1}
+.lb-preview-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #e1e1e8;background:#fff;font-size:13px;color:#3c3c46}
+.lb-preview-bar small{color:#8a8a96}
+.lb-preview-bar select{margin-left:auto;max-width:280px;padding:6px 8px;border:1px solid #dcdce4;border-radius:7px;background:#fcfcfd;font:inherit;font-size:12.5px}
+.lb-preview-bar .lb-steps{margin-left:auto}
+.lb-preview-bar select + .lb-steps{margin-left:0}
+.lb-preview-close{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:50%;background:#f1f1f5;color:#55555f;cursor:pointer}
+.lb-preview-close:hover{background:#e6e6ec}
+.lb-preview-stage{flex:1;min-height:0;display:flex;padding:14px 18px 18px}
+.lb-preview-stage>.lb-device-area{height:100%}
+.lb-preview :is(.lb-node-label,.lb-page-add-row,.lb-drop-placeholder,.lb-start,.lb-overlay-chips,.lb-container-guide,.lb-resize,.lb-pad-box,.lb-margin-box,.lb-margin-handle){display:none!important}
+.lb-preview .lb-layout-node{outline:none!important;cursor:default}
+.lb-preview :is([data-href],.hd-nav>li,.hd-snav>li,.hr-btn,.ct-btn,.bk-btn,.bk-link,[data-edit^="card:"],[data-edit^="nav:"]){cursor:pointer}
+.lb-preview .lb-artboard-title{pointer-events:none}
+.sp-undo{display:flex;align-items:center;gap:5px;margin:0 13px 8px;padding:6px 9px;border:1px dashed #d6d6df;border-radius:7px;background:#fff;color:#55555f;font:inherit;font-size:11.5px;cursor:pointer}
+.sp-undo:hover{background:#f4f4f8}

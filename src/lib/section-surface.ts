@@ -24,5 +24,29 @@ export function surfaceVars(prefix: string, surface: SectionSurface, accent: "pr
   return { [`--${prefix}-bg`]: bg, [`--${prefix}-fg`]: fg, [`--${prefix}-muted`]: muted, [`--${prefix}-line`]: line,
     [`--${prefix}-accent`]: light ? `var(--color-${accent}-default)` : fg,
     [`--${prefix}-accent-on`]: light ? `var(--color-${accent}-on,#fff)` : surface === "transparent" ? "var(--color-text-primary,#303039)" : bg,
-    [`--${prefix}-tint`]: light ? `color-mix(in oklab,var(--color-${accent}-default) 10%,transparent)` : `color-mix(in oklab,${fg} 10%,transparent)` };
+    [`--${prefix}-tint`]: light ? `color-mix(in oklab,var(--color-${accent}-default) 10%,transparent)` : `color-mix(in oklab,${fg} 10%,transparent)`,
+    ...placementVars(surface) };
+}
+
+// Role placement after ai_surfer_club (docs/adaptive-color-system.md, "Element mapping"): 바탕 위에
+// 베이스를 넓게, 그 위에 메인(제목)과 포인트(작은 표시 · 채운 CTA). Text over a band takes the
+// roles themselves, not the band's on-color: a big title on 베이스 is 메인 (--color-base-title
+// falls back to the on-color only when 메인 cannot hold 3:1 there). On-colors stay for text inside a
+// fill (the CTA label) and for body copy that must read. Shared by every frame, so not prefixed.
+export function placementVars(surface: SectionSurface): Record<string, string> {
+  const [bg, fg] = surfaceColors[surface];
+  const light = isLightSurface(surface), base = surface === "secondary", media = surface === "transparent";
+  return {
+    // Section headings: body ink on the neutral page, 메인 on a 베이스 band.
+    "--sc-title": base ? `var(--color-base-title,${fg})` : fg,
+    // Page titles (h1): 메인 made readable on the neutral page, 메인 on 베이스.
+    "--sc-page-title": light ? `var(--color-title,${fg})` : base ? `var(--color-base-title,${fg})` : fg,
+    // Small marks (eyebrows, tags, badges): 포인트 on the neutral page; on a band, the band's title color.
+    "--sc-mark": light ? "var(--color-accent-text,var(--color-primary-default))" : base ? `var(--color-base-title,${fg})` : fg,
+    "--sc-mark-bg": light ? "var(--color-accent-subtle,color-mix(in oklab,var(--color-accent-default) 14%,transparent))" : `color-mix(in oklab,${fg} 14%,transparent)`,
+    // The screen's one filled CTA: 포인트 with its own readable label (메인 when the label cannot read on 포인트).
+    "--sc-cta": media ? fg : "var(--color-cta-default,var(--color-primary-default))",
+    "--sc-cta-on": media ? "var(--color-text-primary,#303039)" : "var(--color-cta-on,var(--color-primary-on,#fff))",
+    "--sc-bg": bg,
+  };
 }
