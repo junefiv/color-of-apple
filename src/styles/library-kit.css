@@ -1,7 +1,7 @@
 
 .library-kit { --lk-paper: var(--color-surface-default,#fff); --lk-text: var(--color-text-primary,#252525); --lk-muted: var(--color-text-secondary,#656565); --lk-border: var(--color-border-subtle,#ddd); --lk-wash: color-mix(in srgb,var(--lk-text) 4%,var(--lk-paper)); height:100%; overflow:auto; padding:24px; color:var(--lk-text); font:12px/1.6 var(--font-ui),sans-serif; container-type:inline-size; }
 .library-kit button { cursor:pointer; }
-.library-kit :is(button,input,select):focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.library-kit :is(button,input,select):not(.lk-homage *):focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 .lk-catalog-heading { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:16px; margin-bottom:24px; }
 .lk-eyebrow { font-size:9px; letter-spacing:.13em; color:var(--lk-muted); }
 .lk-catalog-heading h3 { display:flex; align-items:center; gap:12px; margin:6px 0; font-size:32px; font-weight:700; }
@@ -9,7 +9,7 @@
 .lk-catalog-search { display:flex; align-items:center; gap:10px; max-width:360px; margin-bottom:20px; }
 .lk-catalog-search input { flex:1; min-width:0; }
 .lk-catalog-search span { color:var(--lk-muted); }
-.library-kit input:not([type=checkbox]),.library-kit select { width:100%; min-width:0; padding:9px 12px; border:1px solid var(--lk-border); border-radius:8px; background:var(--lk-paper); color:var(--lk-text); font:inherit; }
+.library-kit :is(.lk-catalog-search,.lk-controls) input:not([type=checkbox]),.library-kit :is(.lk-catalog-search,.lk-controls) select { width:100%; min-width:0; padding:9px 12px; border:1px solid var(--lk-border); border-radius:8px; background:var(--lk-paper); color:var(--lk-text); font:inherit; }
 .lk-filter-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .lk-filter-tabs button { padding:8px 12px; border-bottom:2px solid transparent; color:var(--lk-muted); }
 .lk-filter-tabs button[aria-selected=true] { border-color:var(--lk-text); color:var(--lk-text); }

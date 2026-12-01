@@ -47,22 +47,31 @@ describe("fresh fold button gallery", () => {
     mount();
     expect(document.querySelectorAll('.lk-filter-tabs:not(.lk-filter-subtabs) [role=tab]')).toHaveLength(9);
     click('[id$="-category-inputs"]');
-    expect(Array.from(document.querySelectorAll('.lk-filter-subtabs [role=tab]'), el => el.textContent)).toEqual(['All0', 'Input0', 'Textarea0', 'OTP0', 'Label0']);
+    expect(Array.from(document.querySelectorAll('.lk-filter-subtabs [role=tab]'), el => el.textContent)).toEqual(['All1', 'Input1', 'Textarea0', 'OTP0', 'Label0']);
     click('[id$="-type-textarea"]');
     expect(document.querySelector('[id$="-type-textarea"]')?.getAttribute('aria-selected')).toBe('true');
     expect(document.querySelectorAll('.lk-example:not([hidden])')).toHaveLength(0);
     expect(document.querySelector('.lk-empty')?.textContent).toContain('아직 등록된');
     click('[id$="-category-buttons"]');
-    expect(Array.from(document.querySelectorAll('.lk-filter-subtabs [role=tab]'), el => el.textContent)).toEqual(['All1', 'Button1', 'Icon Button0']);
+    expect(Array.from(document.querySelectorAll('.lk-filter-subtabs [role=tab]'), el => el.textContent)).toEqual(['All8', 'Button5', 'Icon Button3']);
     click('[id$="-type-button"]');
-    expect(document.querySelectorAll('.lk-example:not([hidden])')).toHaveLength(1);
+    expect(document.querySelectorAll('.lk-example:not([hidden])')).toHaveLength(5);
     click('[id$="-type-icon-button"]');
-    expect(document.querySelectorAll('.lk-example:not([hidden])')).toHaveLength(0);
+    expect(Array.from(document.querySelectorAll<HTMLElement>('.lk-example:not([hidden])'), el => el.dataset.component)).toEqual(['chime-bell', 'fader-mixer', 'morph-play']);
+    click('[id$="-category-selection"]');
+    expect(Array.from(document.querySelectorAll('.lk-filter-subtabs [role=tab]'), el => el.textContent).slice(0, 5)).toEqual(['All10', 'Checkbox3', 'Radio0', 'Radio Group2', 'Switch4']);
+    expect(document.querySelector('[id$="-type-segmented"]')?.textContent).toBe('Segmented1');
+    click('[id$="-category-feedback"]');
+    expect(document.querySelector('[id$="-type-spinner"]')?.textContent).toBe('Spinner5');
+    click('[id$="-category-content"]');
+    expect(document.querySelector('[id$="-type-card"]')?.textContent).toBe('Card2');
+    click('[id$="-category-overlays"]');
+    expect(document.querySelector('[id$="-type-tooltip"]')?.textContent).toBe('Tooltip1');
   });
   it("registers only the new component and opens its modal", () => {
     mount();
-    expect(LIBRARY_ITEMS.map(item => item[0])).toEqual(["fold-button", "slime-toggle", "glass-drop", "image-reveal"]);
-    expect(document.querySelectorAll('.lk-example')).toHaveLength(4);
+    expect(LIBRARY_ITEMS.map(item => item[0]).slice(0, 4)).toEqual(["fold-button", "slime-toggle", "glass-drop", "image-reveal"]);
+    expect(document.querySelectorAll('.lk-example')).toHaveLength(28);
     expect(document.querySelector('.lk-card-name')?.textContent).toBe('스티커 필링 버튼');
     expect(document.querySelector('.lk-detail-link')?.textContent).toBe('</> Edit & Use');
     expect(document.querySelector('.lk-card-footer')).toBeNull();
@@ -71,7 +80,7 @@ describe("fresh fold button gallery", () => {
     click('.lk-detail-link');
     expect(window.location.hash).toBe('#ui-kit/fold-button');
     expect(document.querySelector('[role=dialog]')).not.toBeNull();
-    expect(document.querySelectorAll('.lk-code-tabs [role=tab]')).toHaveLength(2);
+    expect(Array.from(document.querySelectorAll('.lk-code-tabs [role=tab]'), el => el.textContent)).toEqual(['HTML + CSS', 'React', 'Copy Prompt']);
   });
   it("normalizes removed component URLs", () => {
     window.history.replaceState({}, '', '/result#ui-kit/button'); mount();
