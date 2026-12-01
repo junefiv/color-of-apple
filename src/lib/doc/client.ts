@@ -71,12 +71,36 @@ async function postJson<T>(url: string, body: unknown, headers: Record<string, s
 
 // A web page's main content as Markdown: scripts, menus, footers and forms go; links and images
 // become absolute; the page title becomes the H1.
-export function htmlToMarkdown(html: string, base: string): string {
+// Defuddle (kepano/defuddle, the reader behind Obsidian Web Clipper) finds a web page's main content
+// and drops menus, ads, sidebars and share buttons. It is loaded only when a web page is read.
+type Cleaner = new (doc: Document, options?: { url?: string }) => { parse(): { content: string; title: string; description: string; image: string } };
+const CHROME = "script, style, noscript, iframe, form, nav, footer, header, aside, svg, button, [role=navigation], [role=banner], [role=contentinfo], [role=complementary], [aria-hidden=true], [class*=share], [class*=newsletter], [class*=subscribe], [class*=cookie], [class*=advert], [id*=cookie]";
+const textLength = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length;
+
+// A web page → Markdown: its main content (Defuddle when given and it finds enough, else the page's
+// <main>/<article> with chrome removed), links and images made absolute, the title as the H1, and
+// the description and lead image kept as frontmatter (the page's cover).
+export function htmlToMarkdown(html: string, base: string, Clean?: Cleaner): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const title = doc.querySelector('meta[property="og:title"]')?.getAttribute("content") || doc.querySelector("h1")?.textContent || doc.title || "";
-  const description = doc.querySelector('meta[name="description"], meta[property="og:description"]')?.getAttribute("content") ?? "";
-  doc.querySelectorAll("script, style, noscript, iframe, form, nav, footer, header, aside, svg, button, [role=navigation], [aria-hidden=true]").forEach(el => el.remove());
-  const main = doc.querySelector("main, article, [role=main], #content, .content, .markdown-body") ?? doc.body;
+  let title = doc.querySelector('meta[property="og:title"]')?.getAttribute("content") || doc.querySelector("h1")?.textContent || doc.title || "";
+  let description = doc.querySelector('meta[name="description"], meta[property="og:description"]')?.getAttribute("content") ?? "";
+  let image = doc.querySelector('meta[property="og:image"]')?.getAttribute("content") ?? "";
+  let main: Element | null = null;
+  if (Clean) {
+    try {
+      const found = new Clean(new DOMParser().parseFromString(html, "text/html"), { url: base }).parse();
+      if (textLength(found.content ?? "") >= 200) {
+        main = new DOMParser().parseFromString(`<body>${found.content}</body>`, "text/html").body;
+        title = found.title || title; description = found.description || description; image = found.image || image;
+      }
+    } catch { /* falls back below */ }
+  }
+  if (!main) main = doc.querySelector("main, article, [role=main], #content, .content, .markdown-body") ?? doc.body;
+  // Whatever came back (Defuddle can give the whole page where a selector it needs is missing):
+  // the site's own chrome and boxes that are not the content are taken out.
+  main.querySelectorAll(CHROME).forEach(el => el.remove());
+  // The article's own heading names the page better than the tab title ("Post · Site").
+  title = main.querySelector("h1")?.textContent?.trim() || title;
   main.querySelectorAll<HTMLAnchorElement>("a[href]").forEach(a => { try { a.setAttribute("href", new URL(a.getAttribute("href")!, base).href); } catch { a.removeAttribute("href"); } });
   main.querySelectorAll<HTMLImageElement>("img[src]").forEach(img => { try { img.setAttribute("src", new URL(img.getAttribute("src")!, base).href); } catch { img.remove(); } });
   // The H1 becomes the page title, so it is not repeated in the body.
@@ -84,14 +108,21 @@ export function htmlToMarkdown(html: string, base: string): string {
   const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*" });
   const NL = String.fromCharCode(10);
   const body = turndown.turndown(main.innerHTML).replace(new RegExp(`${NL}{3,}`, "g"), NL + NL).trim();
-  return [`# ${title.trim() || new URL(base).hostname}`, description && !body.includes(description) ? description : "", body].filter(Boolean).join(NL + NL);
+  let cover = "";
+  try { cover = image ? new URL(image, base).href : ""; } catch { cover = ""; }
+  const front = [description && `description: ${JSON.stringify(description.trim())}`, /^https:/.test(cover) && `image: ${JSON.stringify(cover)}`].filter(Boolean);
+  return [front.length ? ["---", ...front, "---"].join(NL) : "", `# ${title.trim() || new URL(base).hostname}`, description && !body.includes(description) ? description : "", body].filter(Boolean).join(NL + NL);
 }
+
+export const skillSummary = (description: string) =>
+  description.replace(/[.;,]?\s*(Use (this|it)?\s*(skill\s*)?(when|whenever|for|to)\b|Triggers?\b|TRIGGER\b)[\s\S]*$/i, "").trim() || description;
 
 export async function importUrl(url: string): Promise<Imported> {
   const reply = await postJson<{ text?: string; url?: string; github?: GithubBundle; html?: string }>("/api/doc-to-web/fetch", { url });
   if (reply.github) return importGithub(reply.github, url);
   if (reply.html !== undefined) {
-    const source = readSingle(htmlToMarkdown(reply.html, reply.url ?? url), "url");
+    const Clean = await import("defuddle").then(m => m.default as unknown as Cleaner).catch(() => undefined);
+    const source = readSingle(htmlToMarkdown(reply.html, reply.url ?? url, Clean), "url");
     return { source, images: new Map(), origin: { kind: "url", label: source.label, url } };
   }
   const text = reply.text ?? "", raw = reply.url ?? url;
@@ -109,7 +140,12 @@ function importGithub(bundle: GithubBundle, url: string): Imported {
   const used = new Set<string>();
   const source = readBundle(bundle.files, { kind: "github", label: bundle.repo, images: used, root: bundle.start, keepFolders: true, external: path => blobGithub(bundle, path) });
   const images = new Map([...used].map(path => [path, rawGithub(bundle, path)]));
-  if (/^readme/i.test(source.pages[source.root]?.title ?? "")) source.pages[source.root].title = bundle.repo;
+  if (/^(readme|skill|index|agents|claude|guide)$/i.test(source.pages[source.root]?.title ?? "")) source.pages[source.root].title = bundle.repo;
+  // An agent skill's description ends with when the agent should use it ("Use when …"): words for
+  // the agent, not for visitors, so the page keeps only what the tool is.
+  for (const [ref, page] of Object.entries(source.pages)) {
+    if (/(^|\/)skill\.md$/i.test(ref) && page.meta.description) page.meta.description = skillSummary(page.meta.description);
+  }
   source.homepage = `https://github.com/${bundle.owner}/${bundle.repo}`;
   return { source, images, origin: { kind: "github", label: `${bundle.owner}/${bundle.repo}`, url } };
 }
@@ -165,7 +201,7 @@ export const IMPORT_ERRORS: Record<string, string> = {
   invalid_url: "https로 시작하는 공개 주소만 가져올 수 있어요.",
   not_found: "그 주소에 문서가 없어요.",
   not_markdown: "웹페이지가 아니라 마크다운 원문 주소가 필요해요. 깃허브는 저장소 주소를 그대로 넣으면 돼요.",
-  readme_not_found: "그 저장소(폴더)에서 README를 찾지 못했어요. 공개 저장소인지, 주소가 맞는지 확인해 주세요.",
+  readme_not_found: "그 저장소(폴더)에서 읽을 문서(.md)를 찾지 못했어요. 공개 저장소인지, 주소가 맞는지 확인해 주세요.",
   too_large: "문서가 너무 커요 (2MB까지).",
   fetch_failed: "문서를 가져오지 못했어요.",
 };

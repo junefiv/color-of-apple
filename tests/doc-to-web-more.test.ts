@@ -53,6 +53,29 @@ describe("GitHub", () => {
   it("reports a repository without a README", async () => {
     await expect(fetchGithubBundle(parseGithub("https://github.com/o/empty")!, async () => ({ ok: false, status: 404, text: async () => "" }))).rejects.toThrow("readme_not_found");
   });
+  it("reads a well-known document when there is no README (an agent skill's SKILL.md)", async () => {
+    const files: Record<string, string> = { "SKILL.md": "---\nname: cli\ndescription: Run it\n---\n# CLI skill\n\nHow to run it." };
+    const fetcher = async (url: string) => {
+      const path = url.replace("https://raw.githubusercontent.com/o/skill/HEAD/", "");
+      return { ok: path in files, status: path in files ? 200 : 404, text: async () => files[path] ?? "" };
+    };
+    const bundle = await fetchGithubBundle(parseGithub("https://github.com/o/skill")!, fetcher, async () => { throw new Error("listing not needed"); });
+    expect(bundle.start).toBe("SKILL.md");
+  });
+  it("falls back to the folder's Markdown files when no known name exists", async () => {
+    const files: Record<string, string> = { "notes/overview.md": "# Overview\n\nStart here.", "notes/usage.md": "# Usage\n\nRun it." };
+    const fetcher = async (url: string) => {
+      if (url.startsWith("https://api.github.com/repos/o/r/contents/notes")) return { ok: true, status: 200, text: async () => JSON.stringify([
+        { name: "usage.md", path: "notes/usage.md", type: "file" }, { name: "CHANGELOG.md", path: "notes/CHANGELOG.md", type: "file" },
+        { name: "overview.md", path: "notes/overview.md", type: "file" }, { name: "img", path: "notes/img", type: "dir" },
+      ]) };
+      const path = decodeURIComponent(url.replace("https://raw.githubusercontent.com/o/r/main/", ""));
+      return { ok: path in files, status: path in files ? 200 : 404, text: async () => files[path] ?? "" };
+    };
+    const bundle = await fetchGithubBundle(parseGithub("https://github.com/o/r/tree/main/notes")!, fetcher);
+    expect(bundle.start).toBe("notes/overview.md");
+    expect(bundle.files.map(f => f.path)).toEqual(["notes/overview.md", "notes/usage.md"]);
+  });
 });
 
 const landing = `# 공방\n\n도자기 공방이에요.\n\n## 수업\n\n### 원데이\n2시간 수업\n\n### 정규반\n4주 과정\n\n### 키즈\n어린이 수업\n\n## 숫자\n\n- **120+** 수강생\n- **4.9** 평점\n- **7년** 운영\n\n## 과정\n\n1. **예약**: 날짜를 골라요\n2. **수업**: 만들어요\n3. **수령**: 2주 뒤 받아요\n\n## 키워드\n\n- 도자기\n- 라탄\n- 원데이\n- 정규반\n- 키즈\n- 선물\n\n## 공지\n\n> [!NOTE] 12월 할인 이벤트\n> 12/31까지 정규반 20% 할인\n\n## 두 칸\n\n## 문의\n\n궁금하면 물어보세요.\n\n[문의하기](mailto:a@b.c)\n`;
