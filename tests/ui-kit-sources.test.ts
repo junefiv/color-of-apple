@@ -64,7 +64,8 @@ describe("standalone fold sources", () => {
     expect(source.js).toContain('distance - y');
     expect(source.css).not.toContain('@keyframes');
     expect(source.scope).not.toBe(componentSources('fold-button',defaultOptions('fold-button'),true).scope);
-    expect(LIBRARY_ITEMS).toHaveLength(4);
+    expect(LIBRARY_ITEMS.slice(0, 4).map(([id]) => id)).toEqual(["fold-button", "slime-toggle", "glass-drop", "image-reveal"]);
+    expect(new Set(LIBRARY_ITEMS.map(([id]) => id)).size).toBe(LIBRARY_ITEMS.length);
   });
   it("escapes labels and emits no JS for disabled buttons", () => {
     const label='</button><script>alert("x")</script>$'+'{unsafe}'+String.fromCharCode(96);
