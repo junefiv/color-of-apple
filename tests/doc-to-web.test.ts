@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { JSDOM } from "jsdom";
+import { applyLinks } from "@/lib/html-export";
 import { parseMarkdown } from "@/lib/doc/markdown";
 import { readBundle, readSingle } from "@/lib/doc/bundle";
 import { buildSite, candidatesFor, cutPage, rebuildSection, sectionCandidates } from "@/lib/doc/build";
@@ -260,9 +262,7 @@ describe("site helpers", () => {
 });
 
 describe("export links", () => {
-  it("wraps linked parts, turns Markdown links into anchors and prefixes phone ids", async () => {
-    const { JSDOM } = await import("jsdom");
-    const { applyLinks } = await import("@/lib/html-export");
+  it("wraps linked parts, turns Markdown links into anchors and prefixes phone ids", () => {
     const dom = new JSDOM(`<div id="root"><section data-id="a"><span data-edit="primary"><span class="bk-btn">시작</span></span><div class="mdv"><h2 id="intro">소개</h2><span class="mdv-a" data-href="/guide">가이드</span><span class="mdv-a" data-href="javascript:x">나쁜</span></div></section><div data-id="h"><ul class="hd-nav"><li><span>메뉴</span></li></ul></div></div>`);
     const root = dom.window.document.getElementById("root") as unknown as HTMLElement;
     const nodes: { id: string; kind: string; anchor?: string; links?: Record<string, string>; children: never[] }[] = [{ id: "a", kind: "prose", anchor: "faq", links: { primary: "/about" }, children: [] }, { id: "h", kind: "header", links: { "menu:0": "#faq" }, children: [] }];
