@@ -1,3 +1,4 @@
+import type { OwnerProof } from "./doc/ownership";
 import { migrateLayoutDocument, validLayoutDocument, type LayoutDocument, type LayoutNode } from "./page-layout";
 import type { DocSource, SourceKind } from "./doc/types";
 
@@ -11,7 +12,9 @@ export type SiteSource = { kind: SourceKind; label: string; url?: string; token?
   // Pasted Markdown, kept so a sync can start from the last version instead of an empty box.
   text?: string;
   // The document as last read: lets a section be redrawn in another shape without fetching again.
-  snapshot?: DocSource };
+  snapshot?: DocSource;
+  // Proof that the person owns the original (doc/ownership.ts): asked before the site is exported.
+  owner?: OwnerProof };
 export type SiteDocument = { version: 1; name: string; pages: SitePage[]; source?: SiteSource; description?: string };
 
 export const pagePath = (path: string) => path === "/" ? "/" : `/${path.replace(/^\/+|\/+$/g, "")}`;

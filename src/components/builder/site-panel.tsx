@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, FolderTree, Link2, Loader2, Plus, RefreshCw, Sparkles, Trash2, Undo2, Upload } from "lucide-react";
+import { FileText, FolderTree, Link2, Loader2, Plus, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Trash2, Undo2, Upload } from "lucide-react";
+import { needsOwnership, ownershipDone } from "@/lib/doc/ownership";
 import { orderedPages, type SiteDocument, type SitePage } from "@/lib/site";
 import type { Candidate } from "@/lib/doc/build";
 import { kindNames, type LayoutKind, type LayoutNode } from "@/lib/page-layout";
@@ -12,10 +13,12 @@ const SOURCE_NAMES: Record<string, string> = { notion: "노션", zip: "문서 �
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
 const KIND_NOTE: Record<SitePage["kind"], string> = { landing: "소개", doc: "문서", list: "목록", detail: "글", custom: "직접" };
 
-export function SitePanel({ site, active, syncing, ai, onAi, signedIn, onSelect, onAdd, onUpdate, onDelete, onSync, onImport, onUndo }: {
+export function SitePanel({ site, active, syncing, ai, onAi, signedIn, onSelect, onAdd, onUpdate, onDelete, onSync, onImport, onUndo, onOwner }: {
   site: SiteDocument; active: string; syncing: string; ai: boolean; onAi: (v: boolean) => void; signedIn: boolean;
   // Set while the site before the last import, sync, reroll or page deletion can be brought back.
   onUndo?: () => void;
+  // Opens "내 글인지 확인하기" for a site made from an outside address.
+  onOwner?: () => void;
   onSelect: (id: string) => void; onAdd: (parent: string | null) => void; onUpdate: (id: string, patch: Partial<Pick<SitePage, "title" | "path" | "nav">>) => void; onDelete: (id: string) => void; onSync: () => void; onImport: () => void;
 }) {
   const list = orderedPages(site);
@@ -32,6 +35,9 @@ export function SitePanel({ site, active, syncing, ai, onAi, signedIn, onSelect,
         <label className="sp-ai" title={signedIn ? "동기화할 때 AI가 구역 모양과 빈 문구를 다듬어요" : "로그인하면 쓸 수 있어요"}><input type="checkbox" checked={ai && signedIn} disabled={!signedIn} onChange={e => onAi(e.target.checked)} /><Sparkles size={12} />AI</label>
       </div>
     </div> : <button type="button" className="sp-import" onClick={onImport}><Upload size={13} /><span><b>문서로 사이트 만들기</b><small>노션 · 마크다운 · 옵시디언</small></span></button>}
+    {source && needsOwnership(source) && onOwner && (ownershipDone(source)
+      ? <p className="sp-owner ok"><ShieldCheck size={13} />내 글로 확인됨 · 내보낼 수 있어요</p>
+      : <button type="button" className="sp-owner" onClick={onOwner}><ShieldAlert size={13} /><span><b>내 글인지 확인하기</b><small>다른 곳의 글로 만든 사이트는 확인해야 내보낼 수 있어요</small></span></button>)}
     {onUndo && <button type="button" className="sp-undo" onClick={onUndo} title="마지막으로 문서를 불러오거나 동기화 · 다른 배치 · 페이지 삭제를 하기 전 사이트로 돌아가요"><Undo2 size={12} />이전 사이트로 되돌리기</button>}
     <ul className="sp-pages">{list.map(({ page, depth }) => <li key={page.id}>
       <button type="button" className={page.id === active ? "active" : ""} style={{ paddingLeft: 10 + depth * 14 }} onClick={() => onSelect(page.id)}>

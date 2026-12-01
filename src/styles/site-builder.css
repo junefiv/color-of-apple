@@ -59,6 +59,14 @@
 
 /* Import sheet */
 .dk-import{width:min(720px,100%)}
+.dk-src-badges{display:flex;flex-wrap:wrap;gap:6px}
+.dk-src-badges button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #e1e1e8;border-radius:999px;background:#fff;color:#55555f;font-size:12.5px;font-weight:550;cursor:pointer}
+.dk-src-badges button:hover{border-color:#c9c9d3}
+.dk-src-badges button[aria-checked=true]{border-color:#26262e;background:#26262e;color:#fff}
+.dk-src-status{display:flex;align-items:center;gap:6px;margin:2px 0 0;font-size:12px;line-height:1.45;color:#6b6b78}
+.dk-src-status svg{flex:none}
+.dk-src-status.ok{color:#18794e}
+.dk-src-status.bad{color:#c2410c}
 .dk-import-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .dk-import-tabs button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #e1e1e8;border-radius:999px;background:#fff;color:#55555f;font-size:12.5px;font-weight:550}
 .dk-import-tabs button[aria-selected=true]{border-color:#26262e;background:#26262e;color:#fff}
@@ -128,3 +136,14 @@
 .lb-crawl small{font-size:11px;line-height:1.4;color:#7d7d89}
 .lb-crawl button{flex:none;padding:4px 9px;border:1px solid #d6d6df;border-radius:7px;background:#fff;font-size:11.5px;color:#4a4a55;cursor:pointer}
 .lb-crawl-pill{display:inline-flex;align-items:center;gap:5px;margin-left:10px;padding:3px 9px;border-radius:999px;background:#f1f1f5;font-size:11.5px;color:#55555f}
+/* Ownership: a site made from an outside address is exported once its owner proves it is theirs. */
+.sp-owner{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px;padding:8px 10px;border:1px solid #f1d3bf;border-radius:9px;background:#fff7f1;color:#9a3412;font-size:12px;text-align:left;cursor:pointer}
+.sp-owner span{display:grid;gap:1px}
+.sp-owner b{font-weight:600}
+.sp-owner small{font-size:11px;color:#b45309}
+.sp-owner.ok{border-color:#cdebd9;background:#f3fbf6;color:#18794e;cursor:default}
+.dk-owner-source{display:flex;gap:8px;margin:0;font-size:12px;color:#55555f;word-break:break-all}
+.dk-owner-source a{color:#4b4bd6}
+.dk-owner-code{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px dashed #c9c9d6;border-radius:10px;background:#fafafc}
+.dk-owner-code code{flex:1;font:600 15px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:#26262e}
+.dk-owner-code button{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #d6d6df;border-radius:7px;background:#fff;font-size:12px;color:#4a4a55;cursor:pointer}

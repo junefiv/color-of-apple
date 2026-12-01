@@ -1,6 +1,7 @@
 import { rawUrl } from "@/lib/doc/raw-url";
 import { fetchGithubBundle, parseGithub } from "@/lib/doc/github";
 import { platformDoc } from "@/lib/doc/platforms";
+import { notDocument } from "@/lib/doc/sources";
 import { allowedByRobots, apiFetch, FetchRefused, rateLimited, safeFetch, visitorOf } from "@/lib/doc/safe-fetch";
 
 export const runtime = "nodejs";
@@ -25,6 +26,8 @@ export async function POST(request: Request) {
   }
   const url = typeof body.url === "string" ? rawUrl(body.url.slice(0, 1000)) : null;
   if (!url) return json({ error: "invalid_url" }, 400);
+  // Video, social, map and shop hosts hold no documents to build from.
+  if (notDocument(url.hostname)) return json({ error: "not_document" }, 400);
   try {
     const platform = await platformDoc(url, apiFetch).catch(() => null);
     if (platform) return platform.text.length > MAX ? json({ error: "too_large" }, 413) : json(platform);

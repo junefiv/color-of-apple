@@ -5,7 +5,9 @@ import TurndownService from "turndown";
 import { readImageFile } from "../image-data";
 import { BUNDLE_IMAGE, readBundle, readSingle, type BundleFile } from "./bundle";
 import { blobGithub, parseGithub, rawGithub, type GithubBundle } from "./github";
-import { crawlSource, linksOf, SiteCrawl, type CrawlFetch, type CrawlProgress } from "./crawl";
+import { crawlSource, linksOf, SiteCrawl, stripAgentNote, type CrawlFetch, type CrawlProgress } from "./crawl";
+import { readableEnough } from "./sources";
+import { needsOwnership, newOwnerCode } from "./ownership";
 import { buildSite, type BuildOptions } from "./build";
 import { refineOptions, refineRequest, type RefineResult } from "./refine";
 import type { BlockOf, DocBlock, DocSource } from "./types";
@@ -148,7 +150,8 @@ export async function importSite(url: string, onProgress?: (p: CrawlProgress) =>
   const address = url.trim().replace(/^(?!https?:\/\/)/, "https://");
   let start: URL;
   try { start = new URL(address); } catch { throw new Error("invalid_url"); }
-  if (parseGithub(address) || /(^|\.)(notion\.so|notion\.site)$/.test(start.hostname) || /\.(md|markdown|mdx)$/i.test(start.pathname) || /^(gist\.github\.com|raw\.githubusercontent\.com)$/.test(start.hostname)) return { imported: await importUrl(address) };
+  if (/(^|\.)(notion\.so|notion\.site)$/.test(start.hostname)) return { imported: await importNotion(address, "") };
+  if (parseGithub(address) || /\.(md|markdown|mdx)$/i.test(start.pathname) || /^(gist\.github\.com|raw\.githubusercontent\.com)$/.test(start.hostname)) return { imported: await importUrl(address) };
   const crawl = new SiteCrawl(start.href, fetchMarkdown);
   const unsubscribe = onProgress ? crawl.subscribe(onProgress) : () => {};
   try {
@@ -158,6 +161,27 @@ export async function importSite(url: string, onProgress?: (p: CrawlProgress) =>
   } finally { unsubscribe(); }
   if (!crawl.root) throw new Error(crawl.error || "fetch_failed");
   return { imported: crawlImported(crawl), crawl };
+}
+
+// Before the build button lights up: the address is read once, and it has to hold enough writing
+// (a page drawn by scripts, a login wall or an empty listing does not).
+export async function probeAddress(url: string): Promise<{ ok: true; title: string } | { ok: false; reason: string }> {
+  try {
+    const got = await fetchMarkdown(url, false);
+    if (!got) return { ok: false, reason: "그 주소에서 읽을 내용을 찾지 못했어요." };
+    const read = readableEnough(stripAgentNote(got.markdown));
+    return read.ok ? { ok: true, title: read.title } : { ok: false, reason: "이 페이지에는 읽을 글이 거의 없어요. 화면을 스크립트로 그리거나 로그인이 필요한 사이트일 수 있어요." };
+  } catch (e) {
+    const code = e instanceof Error ? e.message : "";
+    return { ok: false, reason: IMPORT_ERRORS[code] ?? "그 주소를 읽지 못했어요. 주소가 맞는지 확인해 주세요." };
+  }
+}
+
+// Asks the server to read the original again and look for the code.
+export async function verifyOwnership(source: { kind: string; url?: string; owner?: { code: string } }): Promise<boolean> {
+  if (!source.url || !source.owner) return false;
+  const { verified } = await postJson<{ verified: boolean }>("/api/doc-to-web/verify", { url: source.url, kind: source.kind, code: source.owner.code });
+  return verified;
 }
 
 export function crawlImported(crawl: SiteCrawl): Imported {
@@ -239,13 +263,16 @@ export function siteFrom(imported: Imported, options: BuildOptions = {}): SiteDo
   const site = imported.urls ? { ...built, pages: built.pages.map(p => p.ref && imported.urls![p.ref] ? { ...p, origin: imported.urls![p.ref] } : p) } : built;
   // The snapshot keeps the document (with images already inlined) for redrawing sections later.
   const inlined = JSON.parse(JSON.stringify(imported.source).replace(/"bundle:([^"]+)"/g, (_, p: string) => JSON.stringify(imported.images.get(JSON.parse(`"${p}"`)) ?? ""))) as DocSource;
-  return { ...site, source: { ...imported.origin, syncedAt: Date.now(), snapshot: inlined } };
+  // A site from an outside address gets its ownership code now; a Notion token already proves access.
+  const owner = needsOwnership(imported.origin) ? { code: newOwnerCode(), ...(imported.origin.kind === "notion" && imported.origin.token ? { verifiedAt: Date.now(), via: "token" as const } : {}) } : undefined;
+  return { ...site, source: { ...imported.origin, syncedAt: Date.now(), snapshot: inlined, ...(owner ? { owner } : {}) } };
 }
 
 export const IMPORT_ERRORS: Record<string, string> = {
   no_markdown: "마크다운(.md) 파일을 찾지 못했어요. 노션은 ‘Markdown & CSV’로 내보낸 zip을 올려 주세요.",
   invalid_page: "노션 페이지 주소를 확인해 주세요.",
   notion_token_required: "노션 통합(Integration) 토큰이 필요해요.",
+  notion_private: "웹에 게시되지 않은 페이지예요. 노션에서 공유 → 웹에 게시를 켜거나, 아래에 통합 토큰을 넣어 주세요.",
   notion_unauthorized: "토큰이 맞지 않아요. 노션 통합의 ‘내부 통합 시크릿’을 다시 복사해 주세요.",
   notion_not_shared: "그 페이지를 통합에 연결하지 않았어요. 노션 페이지 ⋯ → 연결 → 내 통합을 추가해 주세요.",
   notion_rate_limited: "노션이 잠시 요청을 막았어요. 1분 뒤 다시 시도해 주세요.",
@@ -257,5 +284,6 @@ export const IMPORT_ERRORS: Record<string, string> = {
   too_large: "문서가 너무 커요 (2MB까지).",
   fetch_failed: "문서를 가져오지 못했어요.",
   rate_limited: "짧은 시간에 너무 많이 불러왔어요. 잠시 후 다시 시도해 주세요.",
+  not_document: "영상 · SNS · 지도 · 쇼핑몰 같은 곳은 글 문서가 아니라서 사이트로 만들 수 없어요.",
   robots_disallowed: "그 사이트가 자동으로 읽는 것을 막아 두었어요.",
 };
