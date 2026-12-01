@@ -4,7 +4,8 @@ import { unzipSync, strFromU8 } from "fflate";
 import TurndownService from "turndown";
 import { readImageFile } from "../image-data";
 import { BUNDLE_IMAGE, readBundle, readSingle, type BundleFile } from "./bundle";
-import { blobGithub, rawGithub, type GithubBundle } from "./github";
+import { blobGithub, parseGithub, rawGithub, type GithubBundle } from "./github";
+import { crawlSource, linksOf, SiteCrawl, type CrawlFetch, type CrawlProgress } from "./crawl";
 import { buildSite, type BuildOptions } from "./build";
 import { refineOptions, refineRequest, type RefineResult } from "./refine";
 import type { BlockOf, DocBlock, DocSource } from "./types";
@@ -21,7 +22,8 @@ async function shrink(blob: Blob, name: string, max = 1600): Promise<string> {
   try { return await readImageFile(new File([blob], name, { type: blob.type }), max); } catch { return ""; }
 }
 
-export type Imported = { source: DocSource; images: Map<string, string>; origin: Omit<SiteSource, "syncedAt" | "snapshot"> };
+// `urls` gives the address each page was read from (a crawled site), kept on the built pages.
+export type Imported = { source: DocSource; images: Map<string, string>; origin: Omit<SiteSource, "syncedAt" | "snapshot">; urls?: Record<string, string> };
 
 export async function importFiles(files: File[]): Promise<Imported> {
   const texts: BundleFile[] = [];
@@ -114,6 +116,55 @@ export function htmlToMarkdown(html: string, base: string, Clean?: Cleaner): str
   return [front.length ? ["---", ...front, "---"].join(NL) : "", `# ${title.trim() || new URL(base).hostname}`, description && !body.includes(description) ? description : "", body].filter(Boolean).join(NL + NL);
 }
 
+let cleaner: Promise<Cleaner | undefined> | null = null;
+const loadCleaner = () => cleaner ??= import("defuddle").then(m => m.default as unknown as Cleaner).catch(() => undefined);
+
+// One page for the site crawl, as Markdown. `found` marks pages the crawl found itself (robots.txt applies).
+export const fetchMarkdown: CrawlFetch = async (url, found) => {
+  const reply = await postJson<{ text?: string; url?: string; html?: string; github?: GithubBundle }>("/api/doc-to-web/fetch", { url, crawl: found });
+  if (reply.html !== undefined) return { markdown: htmlToMarkdown(reply.html, reply.url ?? url, await loadCleaner()), url: reply.url ?? url };
+  if (typeof reply.text === "string") return { markdown: reply.text, url: reply.url ?? url };
+  return null;
+};
+
+// A docs site's llms.txt (GitBook, Mintlify and others publish one) lists its pages, often as .md
+// addresses: the crawl starts from that list instead of discovering pages one link at a time.
+async function llmsList(start: URL, crawl: SiteCrawl): Promise<string[]> {
+  const first = start.pathname.split("/").filter(Boolean)[0];
+  for (const at of [...(first ? [`${start.origin}/${first}/llms.txt`] : []), `${start.origin}/llms.txt`]) {
+    // Only a plain-text answer counts: a site's HTML "not found" page is not a list.
+    const got = await postJson<{ text?: string; url?: string }>("/api/doc-to-web/fetch", { url: at, crawl: true }).catch(() => null);
+    if (typeof got?.text !== "string" || !/^\s*#\s/.test(got.text)) continue;
+    const links = linksOf(got.text, got.url ?? at).filter(l => { try { return crawl.inScope(new URL(l)); } catch { return false; } });
+    if (links.length >= 3) return links;
+  }
+  return [];
+}
+
+// "주소만 주면 사이트로": a GitHub repository or a Notion page is read as before; any other address
+// is crawled. The promise settles when the home page and two link levels are in (or the fast
+// limits are hit); `crawl` keeps reading deeper pages in the background.
+export async function importSite(url: string, onProgress?: (p: CrawlProgress) => void): Promise<{ imported: Imported; crawl?: SiteCrawl }> {
+  const address = url.trim().replace(/^(?!https?:\/\/)/, "https://");
+  let start: URL;
+  try { start = new URL(address); } catch { throw new Error("invalid_url"); }
+  if (parseGithub(address) || /(^|\.)(notion\.so|notion\.site)$/.test(start.hostname) || /\.(md|markdown|mdx)$/i.test(start.pathname) || /^(gist\.github\.com|raw\.githubusercontent\.com)$/.test(start.hostname)) return { imported: await importUrl(address) };
+  const crawl = new SiteCrawl(start.href, fetchMarkdown);
+  const unsubscribe = onProgress ? crawl.subscribe(onProgress) : () => {};
+  try {
+    const listed = await llmsList(start, crawl);
+    if (listed.length) crawl.seed(listed);
+    await crawl.run();
+  } finally { unsubscribe(); }
+  if (!crawl.root) throw new Error(crawl.error || "fetch_failed");
+  return { imported: crawlImported(crawl), crawl };
+}
+
+export function crawlImported(crawl: SiteCrawl): Imported {
+  const { source, urls } = crawlSource(crawl);
+  return { source, images: new Map(), origin: { kind: "url", label: source.label, url: crawl.start }, urls };
+}
+
 export const skillSummary = (description: string) =>
   description.replace(/[.;,]?\s*(Use (this|it)?\s*(skill\s*)?(when|whenever|for|to)\b|Triggers?\b|TRIGGER\b)[\s\S]*$/i, "").trim() || description;
 
@@ -121,8 +172,7 @@ export async function importUrl(url: string): Promise<Imported> {
   const reply = await postJson<{ text?: string; url?: string; github?: GithubBundle; html?: string }>("/api/doc-to-web/fetch", { url });
   if (reply.github) return importGithub(reply.github, url);
   if (reply.html !== undefined) {
-    const Clean = await import("defuddle").then(m => m.default as unknown as Cleaner).catch(() => undefined);
-    const source = readSingle(htmlToMarkdown(reply.html, reply.url ?? url, Clean), "url");
+    const source = readSingle(htmlToMarkdown(reply.html, reply.url ?? url, await loadCleaner()), "url");
     return { source, images: new Map(), origin: { kind: "url", label: source.label, url } };
   }
   const text = reply.text ?? "", raw = reply.url ?? url;
@@ -184,7 +234,9 @@ export async function refine(source: DocSource, idToken: string | null): Promise
 
 export function siteFrom(imported: Imported, options: BuildOptions = {}): SiteDocument {
   const images = (src: string) => src.startsWith(BUNDLE_IMAGE) ? imported.images.get(src.slice(BUNDLE_IMAGE.length)) ?? "" : src;
-  const site = buildSite(imported.source, { ...options, images });
+  const built = buildSite(imported.source, { ...options, images });
+  // Each page read from an address remembers it: links to that address open the page.
+  const site = imported.urls ? { ...built, pages: built.pages.map(p => p.ref && imported.urls![p.ref] ? { ...p, origin: imported.urls![p.ref] } : p) } : built;
   // The snapshot keeps the document (with images already inlined) for redrawing sections later.
   const inlined = JSON.parse(JSON.stringify(imported.source).replace(/"bundle:([^"]+)"/g, (_, p: string) => JSON.stringify(imported.images.get(JSON.parse(`"${p}"`)) ?? ""))) as DocSource;
   return { ...site, source: { ...imported.origin, syncedAt: Date.now(), snapshot: inlined } };
@@ -204,4 +256,6 @@ export const IMPORT_ERRORS: Record<string, string> = {
   readme_not_found: "그 저장소(폴더)에서 읽을 문서(.md)를 찾지 못했어요. 공개 저장소인지, 주소가 맞는지 확인해 주세요.",
   too_large: "문서가 너무 커요 (2MB까지).",
   fetch_failed: "문서를 가져오지 못했어요.",
+  rate_limited: "짧은 시간에 너무 많이 불러왔어요. 잠시 후 다시 시도해 주세요.",
+  robots_disallowed: "그 사이트가 자동으로 읽는 것을 막아 두었어요.",
 };

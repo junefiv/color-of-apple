@@ -153,7 +153,9 @@ export function mapNodeHrefs(node: LayoutNode, fn: (href: string) => string): La
 }
 
 export const sameAddress = (a: string, b: string) => {
-  const norm = (u: string) => u.trim().replace(/#.*$/, "").replace(/\?.*$/, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/i, "").toLowerCase();
+  // Also the same: encoded and plain letters (%ED%95%9C = 한), and a page's .md / .html / index form.
+  const decode = (u: string) => { try { return decodeURI(u); } catch { return u; } };
+  const norm = (u: string) => decode(u.trim().replace(/#.*$/, "").replace(/\?.*$/, "")).replace(/\/index\.(html?|md)$/i, "").replace(/\.(html?|md|markdown)$/i, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/i, "").toLowerCase();
   return norm(a) === norm(b);
 };
 
@@ -182,4 +184,42 @@ export function adoptPages(site: SiteDocument, built: SiteDocument, origin: stri
   const target = move("/");
   const rewired = site.pages.map(p => ({ ...p, layout: { ...p.layout, nodes: p.layout.nodes.map(n => mapNodeHrefs(n, href => sameAddress(href, origin) ? target : href)) } }));
   return { site: { ...site, pages: [...rewired, ...pages] }, page: pages.find(p => p.path === target)! };
+}
+
+// Pages a background crawl read after the site was shown: added without touching the pages already
+// there (the person may be editing them). New pages wear the home page's header and footer, sit under
+// the page they were found from, and links to their addresses anywhere in the site now open them.
+export function addCrawledPages(site: SiteDocument, built: SiteDocument): { site: SiteDocument; added: SitePage[] } {
+  const have = new Map(site.pages.filter(p => p.ref).map(p => [p.ref!, p]));
+  const fresh = built.pages.filter(p => p.ref && !have.has(p.ref));
+  if (!fresh.length) return { site, added: [] };
+  const home = site.pages.find(p => p.path === "/") ?? site.pages[0];
+  const builtById = new Map(built.pages.map(p => [p.id, p]));
+  const builtByPath = new Map(built.pages.map(p => [p.path, p]));
+  const taken = new Set(site.pages.map(p => p.path));
+  const placed = new Map<string, { id: string; path: string }>();
+  for (const p of fresh) {
+    let path = p.path;
+    for (let i = 2; taken.has(path); i++) path = `${p.path}-${i}`;
+    taken.add(path);
+    placed.set(p.ref!, { id: newPageId(), path });
+  }
+  const where = (ref: string | undefined) => ref ? placed.get(ref) ?? (have.get(ref) && { id: have.get(ref)!.id, path: have.get(ref)!.path }) : undefined;
+  // Paths in the new build → the same pages' paths in this site (the person may have renamed some).
+  const toSite = (href: string) => {
+    if (!href.startsWith("/") || href.startsWith("//")) return href;
+    const [path, hash] = href.split("#");
+    const target = where(builtByPath.get(path || "/")?.ref)?.path;
+    return target ? `${target}${hash !== undefined ? `#${hash}` : ""}` : href;
+  };
+  const chrome = (kind: "header" | "footer") => home.layout.nodes.filter(n => n.kind === kind).map(n => ({ ...n, id: `${kind}-${crypto.randomUUID()}` }));
+  const added: SitePage[] = fresh.map(p => ({
+    id: placed.get(p.ref!)!.id, path: placed.get(p.ref!)!.path, title: p.title, kind: p.kind,
+    parent: where(p.parent ? builtById.get(p.parent)?.ref : undefined)?.id ?? home.id, nav: false, ref: p.ref, ...(p.origin ? { origin: p.origin } : {}),
+    layout: { ...home.layout, nodes: [...chrome("header"), ...p.layout.nodes.filter(n => n.kind !== "header" && n.kind !== "footer").map(n => mapNodeHrefs(n, toSite)), ...chrome("footer")] },
+  }));
+  const origins = added.filter(p => p.origin).map(p => [p.origin!, p.path] as const);
+  const rewire = (href: string) => /^https?:/i.test(href) ? origins.find(([origin]) => sameAddress(href, origin))?.[1] ?? href : href;
+  const pages = [...site.pages, ...added].map(p => ({ ...p, layout: { ...p.layout, nodes: p.layout.nodes.map(n => mapNodeHrefs(n, rewire)) } }));
+  return { site: { ...site, pages }, added: pages.slice(site.pages.length) };
 }

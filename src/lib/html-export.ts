@@ -45,6 +45,9 @@ function partOf(el: HTMLElement, key: string): HTMLElement | null {
   if (key === "primary" || key === "secondary") { const box = own(el.querySelectorAll<HTMLElement>('[data-edit="buttons"]'))[0]; return (box?.children[key === "primary" ? 0 : 1] as HTMLElement | undefined) ?? null; }
   return null;
 }
+// Outside links in a published site carry no search ranking (nofollow, ugc: links written by users),
+// so building pages here is no way to farm backlinks; they also open apart from the site.
+export const OUTSIDE_REL = "nofollow ugc noopener noreferrer";
 export function applyLinks(root: HTMLElement, nodes: LinkNode[], resolve: (href: string) => string, idPrefix = "") {
   const doc = root.ownerDocument;
   const fix = (href: string) => href.startsWith("#") ? `#${idPrefix}${href.slice(1)}` : resolve(href);
@@ -52,7 +55,7 @@ export function applyLinks(root: HTMLElement, nodes: LinkNode[], resolve: (href:
     if (target.closest("a")) return;
     const a = doc.createElement("a");
     a.href = fix(href); a.className = "coa-link";
-    if (/^https?:/.test(href)) { a.target = "_blank"; a.rel = "noopener"; }
+    if (/^https?:/.test(href)) { a.target = "_blank"; a.rel = OUTSIDE_REL; }
     target.parentNode?.insertBefore(a, target); a.appendChild(target);
   };
   for (const el of root.querySelectorAll<HTMLElement>("[data-id]")) {
@@ -82,7 +85,7 @@ export function applyLinks(root: HTMLElement, nodes: LinkNode[], resolve: (href:
     const href = span.dataset.href ?? "";
     if (!/^(\/|#|https?:|mailto:|tel:)/.test(href)) { span.removeAttribute("data-href"); continue; }
     a.href = fix(href); a.className = span.className;
-    if (/^https?:/.test(href)) { a.target = "_blank"; a.rel = "noopener"; }
+    if (/^https?:/.test(href)) { a.target = "_blank"; a.rel = OUTSIDE_REL; }
     a.append(...span.childNodes); span.replaceWith(a);
   }
   // Headings inside Markdown carry ids for the table of contents; the phone copy prefixes them too.

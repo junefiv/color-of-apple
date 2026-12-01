@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileArchive, FileText, GitBranch, Link2, Loader2, Palette, Sparkles, X } from "lucide-react";
-import { IMPORT_ERRORS, importFiles, importNotion, importText, importUrl, refine, siteFrom, type Imported } from "@/lib/doc/client";
+import { FileArchive, FileText, Globe, Link2, Loader2, Palette, Sparkles, X } from "lucide-react";
+import { IMPORT_ERRORS, importFiles, importNotion, importSite, importText, refine, siteFrom, type Imported } from "@/lib/doc/client";
+import type { SiteCrawl } from "@/lib/doc/crawl";
 import type { SiteDocument } from "@/lib/site";
 
 // "문서로 사이트 만들기": a Notion page, a folder or zip of Markdown (Obsidian, GitHub, Notion's own
@@ -11,7 +12,7 @@ import type { SiteDocument } from "@/lib/site";
 type Tab = "notion" | "files" | "url" | "paste";
 const TABS: { key: Tab; label: string; icon: typeof FileText }[] = [
   { key: "notion", label: "노션 링크", icon: Link2 }, { key: "files", label: "파일 · zip", icon: FileArchive },
-  { key: "url", label: "깃허브", icon: GitBranch }, { key: "paste", label: "붙여넣기", icon: FileText },
+  { key: "url", label: "주소", icon: Globe }, { key: "paste", label: "붙여넣기", icon: FileText },
 ];
 const SAMPLE = `# 모퉁이 **꽃집**
 
@@ -46,7 +47,7 @@ const SAMPLE = `# 모퉁이 **꽃집**
 `;
 
 export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImported, syncKind, initialText, onClose }: {
-  signedIn: boolean; getToken: () => Promise<string | null>; replacing: boolean; onDone: (site: SiteDocument, note: string) => void; onClose: () => void;
+  signedIn: boolean; getToken: () => Promise<string | null>; replacing: boolean; onDone: (site: SiteDocument, note: string, crawl?: SiteCrawl) => void; onClose: () => void;
   // Sync mode: the document is read again here (files and pasted text cannot be re-read by themselves) and handed back for merging.
   onImported?: (imported: Imported, ai: boolean) => Promise<void>; syncKind?: "zip" | "markdown"; initialText?: string;
 }) {
@@ -72,7 +73,10 @@ export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImport
   async function run() {
     setError(""); setBusy("문서를 읽는 중이에요…");
     try {
-      const imported: Imported = tab === "notion" ? await importNotion(notionUrl, token) : tab === "files" ? await importFiles(files) : tab === "url" ? await importUrl(url) : importText(text);
+      let crawl: SiteCrawl | undefined;
+      const imported: Imported = tab === "notion" ? await importNotion(notionUrl, token) : tab === "files" ? await importFiles(files) : tab === "url"
+        ? await importSite(url, p => setBusy(p.pages ? `페이지 ${p.pages}개 읽었어요 · 링크를 따라가는 중이에요…` : "첫 페이지를 읽는 중이에요…")).then(r => { crawl = r.crawl; return r.imported; })
+        : importText(text);
       if (onImported) { setBusy("문서와 맞춰 보는 중이에요…"); await onImported(imported, ai); return; }
       const pages = Object.keys(imported.source.pages).length;
       let options = {}, description = "", aiNote = "";
@@ -83,7 +87,8 @@ export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImport
         aiNote = refined.ai === "used" ? " · AI로 다듬었어요" : refined.ai === "ai_unavailable" ? " · AI 정리는 지금 꺼져 있어 규칙으로만 배치했어요" : refined.ai === "sign_in_required" ? " · 로그인하면 AI로 다듬을 수 있어요" : " · AI 정리는 건너뛰고 규칙으로 배치했어요";
       } else setBusy(`페이지 ${pages}개를 배치하는 중이에요…`);
       const site = siteFrom(imported, options);
-      onDone(description ? { ...site, description } : site, `‘${site.name}’ 사이트를 만들었어요 · 페이지 ${site.pages.length}개${aiNote}`);
+      const more = crawl && crawl.phase === "background" ? " · 더 깊은 페이지는 둘러보는 동안 이어서 만들어요" : "";
+      onDone(description ? { ...site, description } : site, `‘${site.name}’ 사이트를 만들었어요 · 페이지 ${site.pages.length}개${aiNote}${more}`, crawl);
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
       setError(IMPORT_ERRORS[code] ?? "문서를 읽지 못했어요. 파일이나 주소를 확인해 주세요.");
@@ -129,8 +134,14 @@ export function DocImportSheet({ signedIn, getToken, replacing, onDone, onImport
         <p className="dk-import-alt">폴더가 페이지 구조가 돼요. <code>index.md</code>나 <code>README.md</code>가 첫 페이지, 같은 폴더의 다른 문서는 하위 페이지예요. 파일 이름 앞 숫자(<code>01-</code>)로 순서를 정할 수 있어요.</p>
       </div>}
       {tab === "url" && <div className="dk-import-pane">
-        <label className="lb-start-name"><span>깃허브 저장소 주소</span><input type="url" value={url} placeholder="https://github.com/owner/repo" onChange={e => setUrl(e.target.value)} />
-          <small>저장소 주소만 넣으면 README를 찾아 첫 페이지로 만들고, README가 링크한 문서들은 하위 페이지와 메뉴가 돼요. 폴더 주소(…/tree/main/docs)나 파일 주소도 돼요. 공개 저장소만 읽을 수 있고, ‘동기화’를 누르면 다시 읽어요.</small></label>
+        <label className="lb-start-name"><span>사이트 · 문서 주소</span><input type="url" value={url} placeholder="https://velog.io/@아이디 · https://github.com/owner/repo · 내 사이트 주소" onChange={e => setUrl(e.target.value)} />
+          <small>주소 하나만 넣으면 링크를 따라가며 페이지를 모아요. 첫 페이지와 그 아래 두 단계까지 먼저 만들어 보여 주고, 더 깊은 페이지는 둘러보는 동안 이어서 만들어요. 같은 사이트 안의 링크만 따라가요.</small></label>
+        <ul className="dk-import-sources">
+          <li><b>깃허브 · 깃랩</b> 저장소 주소면 README(없으면 SKILL.md 같은 문서)와 링크된 문서</li>
+          <li><b>벨로그 · dev.to</b> 내 블로그 주소(@아이디)면 글 목록과 글 원문</li>
+          <li><b>깃북 · 문서 사이트</b> llms.txt가 있으면 그 목록대로 원문을 읽어요</li>
+          <li><b>그 밖의 웹사이트</b> 본문만 골라 마크다운으로 바꿔요 (메뉴·광고·푸터는 빼요)</li>
+        </ul>
       </div>}
       {tab === "paste" && <div className="dk-import-pane">
         <label className="lb-start-name"><span>마크다운</span><textarea rows={12} value={text} placeholder={"# 제목\n\n소개 문장\n\n## 섹션\n\n### 항목"} onChange={e => setText(e.target.value)} /></label>

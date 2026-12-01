@@ -44,8 +44,9 @@ import { unzipSync, zipSync } from "fflate";
 import { DocImportSheet } from "./doc-import-sheet";
 import { LinkEditor, ShapePicker, SitePanel } from "./site-panel";
 import { loadSite, saveSite } from "@/lib/site-store";
-import { addPage, adoptPages, migrateSite, movePage, relativeHref, removePage, sameAddress, shareChrome, singlePageSite, syncNavMenu, validSiteDocument, type SiteDocument, type SitePage } from "@/lib/site";
-import { IMPORT_ERRORS, importNotion, importUrl, refine, siteFrom, type Imported } from "@/lib/doc/client";
+import { addCrawledPages, addPage, adoptPages, migrateSite, movePage, relativeHref, removePage, sameAddress, shareChrome, singlePageSite, syncNavMenu, validSiteDocument, type SiteDocument, type SitePage } from "@/lib/site";
+import { crawlImported, IMPORT_ERRORS, importNotion, importSite, importUrl, refine, siteFrom, type Imported } from "@/lib/doc/client";
+import type { SiteCrawl } from "@/lib/doc/crawl";
 import { buildSite, rebuildSection, sectionCandidates } from "@/lib/doc/build";
 import { mergeSite } from "@/lib/doc/merge";
 import { applyLayoutPreset, findLayoutNode, insertLayoutNode, isComponentKind, isContainerKind, isLayoutPreset, isPageOnly, layoutFlow, layoutPresets, newCell, parentOf, type LayoutPresetKey, kindNames, migrateLayoutDocument, paddedComponent, pageOf, type LayoutKind, type PageFrame, moveLayoutNode, newLayoutNode, removeLayoutNode, resolveLayout, updateLayoutNode, validLayoutDocument, type Insets, type LayoutDocument, type LayoutNode, type LayoutStyle } from "@/lib/page-layout";
@@ -168,6 +169,12 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   // A link that could not be brought in: the hint offers to open it in a new tab instead.
   const [previewFailed, setPreviewFailed] = useState("");
   const [migrating, setMigrating] = useState(false);
+  // A site read from an address keeps reading its deeper pages in the background after it is shown.
+  const crawlRef = useRef<SiteCrawl | null>(null);
+  const [crawlInfo, setCrawlInfo] = useState<{ pages: number; queued: number } | null>(null);
+  const activeRef = useRef("");
+  useEffect(() => { activeRef.current = activeId; }, [activeId]);
+  useEffect(() => () => { crawlRef.current?.stop(); }, []);
   useEffect(() => { if (!previewHint || migrating) return; const t = window.setTimeout(() => { setPreviewHint(""); setPreviewFailed(""); }, previewFailed ? 8000 : 3600); return () => window.clearTimeout(t); }, [previewHint, migrating, previewFailed]);
   const activePage = site?.pages.find(p => p.id === activeId);
   const pageFrame = pageOf(doc);
@@ -285,9 +292,53 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     const source = siteRef.current?.source; if (!source) return;
     if (source.kind === "zip" || source.kind === "markdown" || !source.url) { setImportOpen("sync"); return; }
     setSyncing("문서 읽는 중…");
-    try { await finishSync(source.kind === "notion" ? await importNotion(source.url, source.token ?? "") : await importUrl(source.url), useAi); }
+    try { await finishSync(source.kind === "notion" ? await importNotion(source.url, source.token ?? "") : source.kind === "url" ? await readWholeSite(source.url) : await importUrl(source.url), useAi); }
     catch (e) { setNotice(IMPORT_ERRORS[e instanceof Error ? e.message : ""] ?? "동기화하지 못했어요 · 잠시 후 다시 시도해 주세요"); }
     finally { setSyncing(""); }
+  }
+  // A sync reads the site again to the end (the crawl's limits), then merges it as one document.
+  async function readWholeSite(url: string): Promise<Imported> {
+    const progress = (pages: number) => setSyncing(`페이지 ${pages}개 읽는 중…`);
+    const { imported, crawl } = await importSite(url, p => progress(p.pages));
+    if (!crawl) return imported;
+    const off = crawl.subscribe(p => progress(p.pages));
+    try { await crawl.done; } finally { off(); }
+    return crawlImported(crawl);
+  }
+  // Background pages are folded in every few seconds; pages already there are left as they are.
+  function mergeCrawl(crawl: SiteCrawl) {
+    const current = siteRef.current;
+    if (!current || current.source?.url !== crawl.start) return 0;
+    const built = siteFrom(crawlImported(crawl), { overrides: overridesOf(current) });
+    const { site: next, added } = addCrawledPages(current, built);
+    if (!added.length) return 0;
+    // Redrawing ("다른 배치 보기") works from the whole document read so far.
+    storeSite(current.source && built.source ? { ...next, source: { ...current.source, snapshot: built.source.snapshot } } : next);
+    // The open page's links to the new pages now point inside; its layout is swapped only if they did.
+    const open = next.pages.find(p => p.id === activeRef.current);
+    if (open && JSON.stringify(open.layout) !== JSON.stringify(latest.current)) setDoc(open.layout);
+    return added.length;
+  }
+  function attachCrawl(crawl?: SiteCrawl) {
+    if (crawlRef.current && crawlRef.current !== crawl) crawlRef.current.stop();
+    crawlRef.current = crawl ?? null;
+    if (!crawl || crawl.phase === "done" || crawl.phase === "stopped") { setCrawlInfo(null); return; }
+    let timer = 0, merged = crawl.size;
+    const flush = () => { timer = 0; mergeCrawl(crawl); merged = crawl.size; };
+    setCrawlInfo({ pages: crawl.size, queued: crawl.queued });
+    const off = crawl.subscribe(p => {
+      if (crawlRef.current !== crawl) { off(); return; }
+      if (p.phase === "done" || p.phase === "stopped") {
+        if (timer) window.clearTimeout(timer);
+        const before = siteRef.current?.pages.length ?? 0;
+        flush(); off(); setCrawlInfo(null);
+        const total = siteRef.current?.pages.length ?? before;
+        setNotice(p.error === "rate_limited" ? `페이지 ${total}개까지 만들었어요 · 너무 빨리 읽어 잠시 멈췄어요. ‘동기화’로 이어서 읽을 수 있어요` : p.phase === "stopped" ? `페이지 ${total}개에서 멈췄어요` : `나머지 페이지까지 다 만들었어요 · 모두 ${total}개`);
+        return;
+      }
+      setCrawlInfo({ pages: p.pages, queued: p.queued });
+      if (!timer && crawl.size > merged) timer = window.setTimeout(flush, 2500);
+    });
   }
   // "다른 배치 보기" for a document site: every document page drawn again with a new seed (other
   // presets, hero, color rhythm). Shapes the person picked, hand-made layers and pages, and the
@@ -346,6 +397,18 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     if (known) { goTo(known.id, ""); return; }
     if (/youtube\.com|youtu\.be|vimeo\.com|maps\.|map\.naver|map\.kakao|figma\.com|instagram\.com|facebook\.com|twitter\.com|x\.com\/|linkedin\.com|tiktok\.com/i.test(href)) { window.open(href, "_blank", "noopener,noreferrer"); return; }
     if (migrating) return;
+    const crawl = crawlRef.current;
+    let inside = false;
+    try { inside = !!crawl && crawl.start === source?.url && crawl.inScope(new URL(href)); } catch { inside = false; }
+    if (crawl && inside) {
+      setMigrating(true); setPreviewFailed(""); setPreviewHint("이 페이지를 먼저 만드는 중이에요…");
+      try {
+        const read = await crawl.want(href);
+        if (read) mergeCrawl(crawl);
+        const target = read && siteRef.current?.pages.find(p => p.origin && (sameAddress(p.origin, href) || sameAddress(p.origin, read.url)));
+        if (target) { goTo(target.id, ""); return; }
+      } finally { setMigrating(false); }
+    }
     setMigrating(true); setPreviewFailed(""); setPreviewHint("링크한 페이지를 읽어서 이 사이트의 페이지로 옮기는 중이에요…");
     try {
       const built = siteFrom(await importUrl(href));
@@ -766,7 +829,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
   return <div className="layout-builder" data-platform={platform}>
     {preview && <div className="lb-preview" role="dialog" aria-label="미리보기">
       <div className="lb-preview-bar">
-        <Eye size={15} /><b>미리보기</b><small>메뉴 · 버튼 · 링크가 실제로 동작해요</small>
+        <Eye size={15} /><b>미리보기</b><small>메뉴 · 버튼 · 링크가 실제로 동작해요</small>{crawlInfo && <span className="lb-crawl-pill" role="status"><Loader2 size={12} className="dk-spin" />더 깊은 페이지 만드는 중 · {crawlInfo.pages}개</span>}
         {site && site.pages.length > 1 && <select aria-label="미리볼 페이지" value={preview.page} onChange={e => { setPreview({ ...preview, page: e.target.value }); setPreviewScroll({ hash: "", at: Date.now() }); }}>{site.pages.map(p => <option key={p.id} value={p.id}>{p.title} · {p.path}</option>)}</select>}
         {platform === "web" && <div className="lb-steps" role="group" aria-label="미리볼 화면"><button aria-pressed={preview.device === "desktop"} onClick={() => setPreview({ ...preview, device: "desktop" })}><Monitor size={14} />PC</button><button aria-pressed={preview.device === "mobile"} onClick={() => setPreview({ ...preview, device: "mobile" })}><Smartphone size={14} />모바일</button></div>}
         <button className="lb-preview-close" aria-label="미리보기 닫기" onClick={() => setPreview(null)}><X size={16} /></button>
@@ -782,7 +845,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
     {importOpen && <DocImportSheet signedIn={!!user} getToken={async () => user ? user.getIdToken().catch(() => null) : null} replacing={(site?.pages.length ?? 0) > 1 || doc.nodes.length > 1}
       syncKind={importOpen === "sync" ? (site?.source?.kind === "markdown" ? "markdown" : "zip") : undefined} initialText={importOpen === "sync" ? site?.source?.text : undefined}
       onImported={importOpen === "sync" ? async (imported, ai) => { await finishSync(imported, ai); } : undefined}
-      onDone={(next, note) => replaceSite(next, note, true)} onClose={() => setImportOpen(false)} />}
+      onDone={(next, note, crawl) => { replaceSite(next, note, true); attachCrawl(crawl); }} onClose={() => setImportOpen(false)} />}
     {library && <ComponentLibrary anchor={library} items={libraryItems} onClose={() => setLibrary(null)}
       onDrag={(e, kind) => { const layout = kind.slice(7); beginDrag(e, kind.startsWith("layout:") && isLayoutPreset(layout) ? { kind: "section", layout } : { kind: kind as LayoutKind }); setLibrary(null); }}
       onPick={kind => { const layout = kind.slice(7); if (kind.startsWith("layout:") && isLayoutPreset(layout)) addLayout(layout); else setPicker({ kind: kind as LayoutKind, anchor: library }); setLibrary(null); }} />}
@@ -795,7 +858,7 @@ function LayoutEditor({ platform }: { platform: "web" | "app" }) {
       <button role="menuitem" disabled={!pro} onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; exportLayout(); }}><FileJson size={14} /><span><b>구조 JSON{!pro && <i className="lb-pro-tag">Pro</i>}</b><small>백업하거나 다른 브라우저로 옮길 때</small></span></button>
       <button role="menuitem" onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; importInput.current?.click(); }}><Download size={14} style={{ transform: "rotate(180deg)" }} /><span><b>구조 불러오기</b><small>내보낸 JSON으로 이어서 작업</small></span></button>
     </div></details><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={e => { void importLayout(e.target.files?.[0]); e.target.value = ""; }} /></div>
-    <div className="lb-body"><aside className="lb-controls" aria-label="레이어와 배치 속성">{multi && site && <SitePanel site={site} active={activeId} syncing={syncing} ai={useAi} onAi={setUseAi} signedIn={!!user} onSelect={id => openPage(id)} onAdd={newPage} onUpdate={updatePage} onDelete={deletePage} onSync={() => void sync()} onImport={() => setImportOpen("create")} onUndo={siteBackup ? undoSite : undefined} />}<div className="lb-control-heading"><Layers size={14} /><strong>레이어{multi && activePage && (site?.pages.length ?? 0) > 1 ? ` · ${activePage.title}` : ""}</strong><small>드래그로 이동</small></div><div className="lb-tree" onDragOver={e => e.preventDefault()} onDrop={e => drop(e, null)}>{platform === "web" && <button className={`lb-tree-node lb-tree-page ${selected ? "" : "active"}`} onClick={() => setSelected("")}><Monitor size={12} />페이지<small>{pageFrame.mode === "full" ? "화면 가득" : pageFrame.mode === "contained" ? `컨테이너 ${pageFrame.maxWidth}` : `컬럼 ${pageFrame.maxWidth}`}</small></button>}{doc.nodes.length ? renderTree(doc.nodes, null) : <p>아직 레이어가 없어요.<br />구역을 추가해 시작하세요.</p>}<button type="button" className="lb-root-drop" title="끌어온 레이어를 여기 놓으면 페이지 맨 끝으로 가요" onClick={e => openLibrary(e.currentTarget, node && isContainerKind(node.kind) ? node.id : "")}><Plus size={12} />{node && isContainerKind(node.kind) ? `선택한 ${node.kind === "frame" ? "칸" : "레이아웃"} 안에 추가` : "구역 추가"}</button></div>
+    <div className="lb-body"><aside className="lb-controls" aria-label="레이어와 배치 속성">{multi && site && <SitePanel site={site} active={activeId} syncing={syncing} ai={useAi} onAi={setUseAi} signedIn={!!user} onSelect={id => openPage(id)} onAdd={newPage} onUpdate={updatePage} onDelete={deletePage} onSync={() => void sync()} onImport={() => setImportOpen("create")} onUndo={siteBackup ? undoSite : undefined} />}{multi && crawlInfo && <div className="lb-crawl" role="status"><Loader2 size={13} className="dk-spin" /><span><b>더 깊은 페이지를 만드는 중</b><small>{crawlInfo.pages}개 읽음 · {crawlInfo.queued}개 남음 · 다 되면 메뉴와 링크에 이어 붙여요</small></span><button type="button" onClick={() => crawlRef.current?.stop()}>그만</button></div>}<div className="lb-control-heading"><Layers size={14} /><strong>레이어{multi && activePage && (site?.pages.length ?? 0) > 1 ? ` · ${activePage.title}` : ""}</strong><small>드래그로 이동</small></div><div className="lb-tree" onDragOver={e => e.preventDefault()} onDrop={e => drop(e, null)}>{platform === "web" && <button className={`lb-tree-node lb-tree-page ${selected ? "" : "active"}`} onClick={() => setSelected("")}><Monitor size={12} />페이지<small>{pageFrame.mode === "full" ? "화면 가득" : pageFrame.mode === "contained" ? `컨테이너 ${pageFrame.maxWidth}` : `컬럼 ${pageFrame.maxWidth}`}</small></button>}{doc.nodes.length ? renderTree(doc.nodes, null) : <p>아직 레이어가 없어요.<br />구역을 추가해 시작하세요.</p>}<button type="button" className="lb-root-drop" title="끌어온 레이어를 여기 놓으면 페이지 맨 끝으로 가요" onClick={e => openLibrary(e.currentTarget, node && isContainerKind(node.kind) ? node.id : "")}><Plus size={12} />{node && isContainerKind(node.kind) ? `선택한 ${node.kind === "frame" ? "칸" : "레이아웃"} 안에 추가` : "구역 추가"}</button></div>
       {node && style ? <div className="lb-properties"><div className="lb-control-heading"><strong>배치 속성</strong><span className="lb-device-tag">{device === "desktop" ? "PC" : "모바일"}</span></div><label className="lb-field">이름<input value={node.name} onChange={e => patchNode(n => ({ ...n, name: e.target.value }))} /></label><div className="lb-device-notice">{column ? "모바일 퍼스트 컬럼이에요.\nPC 화면도 모바일 배치를 그대로 씁니다." : device === "desktop" ? "PC의 기본 배치를 편집합니다." : "미지정 값은 PC에서 이어받습니다.\n변경한 속성만 모바일에 적용됩니다."}</div>
         {/* What goes into a layout or cell comes first: it is why the layer was selected. */}
         {isContainerKind(node.kind) && <div className="lb-container-actions"><button onClick={e => openLibrary(e.currentTarget, node.id)}><Plus size={12} />이 안에 구역 추가</button><button onClick={() => add("frame", node.id, undefined, () => newCell())}><Frame size={12} />칸 추가</button></div>}
