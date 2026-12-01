@@ -46,16 +46,16 @@
 .ledger-neutral { border-color:var(--color-border-default); color:var(--color-text-secondary); background:var(--color-surface-default); }
 .ledger-summary-grid { display:grid; grid-template-columns:1.35fr 1fr 1fr; gap:16px; margin-bottom:20px; }
 .ledger-card { background:var(--color-surface-default); border:1px solid var(--color-border-subtle); border-radius:17px; padding:22px; min-width:0; }
-.ledger-balance { border-radius:17px; padding:23px; background:var(--color-interaction-selected); color:var(--color-text-primary); position:relative; overflow:hidden; }
-.ledger-balance .ledger-eyebrow { color:var(--color-primary-text); }
+.ledger-balance { border-radius:17px; padding:23px; background:var(--color-secondary-default); color:var(--color-secondary-on); position:relative; overflow:hidden; }
+.ledger-balance .ledger-eyebrow { color:color-mix(in oklab,var(--color-secondary-on) 72%,var(--color-secondary-default)); }
 .ledger-between { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .ledger-balance>strong { display:block; font-size:31px; font-weight:750; letter-spacing:-1px; margin:12px 0 17px; }
-.ledger-balance-bottom { display:flex; justify-content:space-between; align-items:center; gap:10px; color:var(--color-text-secondary); font-size:11px; }
+.ledger-balance-bottom { display:flex; justify-content:space-between; align-items:center; gap:10px; color:color-mix(in oklab,var(--color-secondary-on) 72%,var(--color-secondary-default)); font-size:11px; }
 .ledger-balance-bottom>span { display:flex; align-items:center; gap:6px; }
 .ledger-balance-bottom button { padding:5px; border:1px solid currentColor; border-radius:6px; }
-.ledger-balance-dot { width:5px; height:5px; background:var(--color-primary-default); border-radius:50%; }
-.ledger-balance-track { height:3px; background:color-mix(in srgb,var(--color-primary-default) 20%,transparent); margin-top:12px; border-radius:10px; }
-.ledger-balance-track i { display:block; height:100%; background:var(--color-primary-default); border-radius:inherit; }
+.ledger-balance-dot { width:5px; height:5px; background:var(--color-accent-default); border-radius:50%; }
+.ledger-balance-track { height:3px; background:color-mix(in oklab,var(--color-secondary-on) 18%,transparent); margin-top:12px; border-radius:10px; }
+.ledger-balance-track i { display:block; height:100%; background:var(--color-accent-default); border-radius:inherit; }
 .ledger-stat { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; }
 .ledger-stat-icon { width:32px; height:32px; display:grid; place-items:center; background:var(--color-primary-subtle); color:var(--color-text-link); border-radius:10px; margin-bottom:12px; }
 .ledger-stat-icon.secondary { background:var(--color-secondary-subtle); color:var(--color-secondary-text); }
@@ -357,7 +357,9 @@
 /* Polish: error toasts, over-budget card, allocation note, relink, category picker. */
 .ledger-toast-danger { background:var(--color-danger); color:var(--color-text-inverse); }
 .ledger-breadcrumb b { color:var(--color-text-primary); font-weight:650; }
-.ledger-balance.is-over { background:var(--color-danger-surface); }
+.ledger-balance.is-over { background:var(--color-danger-surface); color:var(--color-text-primary); }
+.ledger-balance.is-over .ledger-eyebrow { color:var(--color-danger-text); }
+.ledger-balance.is-over .ledger-balance-track { background:color-mix(in srgb,var(--color-danger) 20%,transparent); }
 .ledger-balance.is-over>strong,.ledger-balance.is-over .ledger-balance-bottom { color:var(--color-danger); }
 .ledger-balance.is-over .ledger-balance-track i,.ledger-balance.is-over .ledger-balance-dot { background:var(--color-danger); }
 button.ledger-chip { display:inline-flex; align-items:center; gap:2px; border:1px solid var(--color-secondary-border); }

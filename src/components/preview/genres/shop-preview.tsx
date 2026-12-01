@@ -83,8 +83,8 @@ const STATUS: Record<Status, { ko: string; en: string; tone: "info" | "warning" 
 };
 const STATUSES: Status[] = ["paid", "shipping", "delivered", "cancelled"];
 const BANNERS = [
-  { tone: "primary", eyebrow: "FALL / WINTER 26", ko: "가을, 가볍게 겹쳐 입기", en: "Layer lightly this fall", subKo: "아우터와 니트 최대 30% 할인", subEn: "Outerwear and knits up to 30% off", ctaKo: "기획전 보기", ctaEn: "Shop the edit", shelf: "sale", art: 1 },
-  { tone: "secondary", eyebrow: "NEW IN", ko: "이번 주 새로 들어온 것들", en: "New this week", subKo: "셔츠부터 우산까지, 신상품 4가지", subEn: "Four new arrivals, from shirts to umbrellas", ctaKo: "신상품 보기", ctaEn: "See what's new", shelf: "new", art: 2 },
+  { tone: "secondary", eyebrow: "FALL / WINTER 26", ko: "가을, 가볍게 겹쳐 입기", en: "Layer lightly this fall", subKo: "아우터와 니트 최대 30% 할인", subEn: "Outerwear and knits up to 30% off", ctaKo: "기획전 보기", ctaEn: "Shop the edit", shelf: "sale", art: 1 },
+  { tone: "primary", eyebrow: "NEW IN", ko: "이번 주 새로 들어온 것들", en: "New this week", subKo: "셔츠부터 우산까지, 신상품 4가지", subEn: "Four new arrivals, from shirts to umbrellas", ctaKo: "신상품 보기", ctaEn: "See what's new", shelf: "new", art: 2 },
   { tone: "accent", eyebrow: "HOME & LIVING", ko: "방 안의 작은 계절", en: "A small season at home", subKo: "머그와 무드등으로 채우는 저녁", subEn: "Evenings with a good mug and a soft lamp", ctaKo: "리빙 둘러보기", ctaEn: "Browse living", shelf: "living", art: 10 },
 ] as const;
 const PAY_METHODS: Array<{ id: PayMethod; icon: LucideIcon; ko: string; en: string; subKo: string; subEn: string }> = [

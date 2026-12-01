@@ -16,30 +16,28 @@ describe("adaptive UI color system", () => {
     expect(accentHeadroom(p, gray)).toBeGreaterThan(accentHeadroom(p, { ...gray, c: 0.18 }));
   });
   it("covers the whole hue wheel and evaluates every retained S/A combination", () => {
-    const p = parseToOklch("#015cfc"), brand = generateBrandPalette(p, "near-harmony");
+    const p = parseToOklch("#015cfc"), brand = generateBrandPalette(p, "soft-harmony");
     expect(new Set(brand.accentCandidates.map(a => a.requestedHue)).size).toBe(60);
     const top = [...brand.secondaryCandidates].sort((a, b) => b.preScore! - a.preScore!).slice(0, 8);
     let maximum = -Infinity;
-    for (const s of top) for (const a of generateAccentCandidates(p, s.color, "near-harmony")) maximum = Math.max(maximum, evaluatePalettePair(p, s, a, "near-harmony").score);
+    for (const s of top) for (const a of generateAccentCandidates(p, s.color, "soft-harmony")) maximum = Math.max(maximum, evaluatePalettePair(p, s, a, "soft-harmony").score);
     expect(brand.selectedPair.score).toBeCloseTo(maximum, 12);
   });
   it("can choose a different secondary after considering its accent", () => {
     let jointChoiceChanged = false;
     for (const h of [0, 60, 120, 180, 240, 300]) {
-      const brand = generateBrandPalette(colorAt(0.62, 0.15, h), "near-harmony");
+      const brand = generateBrandPalette(colorAt(0.62, 0.15, h), "soft-harmony");
       const initial = [...brand.secondaryCandidates].sort((a, b) => b.preScore! - a.preScore!)[0];
       jointChoiceChanged ||= initial.hex !== brand.secondary.hex;
     }
     expect(jointChoiceChanged).toBe(true);
   });
-  it("uses the remaining triadic axis, and gives soft/neutralized different chroma roles", () => {
-    const p = colorAt(0.62, 0.15, 260);
-    const pick = (s: number) => generateAccentCandidates(p, colorAt(0.76, 0.05, s), "triadic").sort((a, b) => b.score - a.score)[0].color.h;
-    expect(hueDistance(pick(20), 140)).toBeLessThan(20);
-    expect(hueDistance(pick(140), 20)).toBeLessThan(20);
-    const s = colorAt(0.76, 0.05, 220);
-    expect(accentTargets(p, s, "soft-harmony").c).toBeLessThan(accentTargets(p, s, "near-harmony").c);
-    expect(accentTargets(p, s, "neutralized").c).toBeGreaterThan(accentTargets(p, s, "near-harmony").c);
+  it("damps the Soft Harmony accent below a full-strength target", () => {
+    const p = colorAt(0.62, 0.15, 260), s = colorAt(0.76, 0.05, 220);
+    const target = accentTargets(p, s, "soft-harmony");
+    expect(target.c).toBeLessThan(0.15);
+    const best = generateAccentCandidates(p, s).sort((a, b) => b.score - a.score)[0];
+    expect(hueDistance(best.color.h, 260)).toBeGreaterThan(60);
   });
   it("rejects inherited names when resolving saved strategy IDs", () => {
     for (const id of ["constructor", "__proto__", "toString"]) expect(resolvePaletteId(id)).toBe("soft-harmony");
@@ -67,8 +65,8 @@ describe("adaptive UI color system", () => {
     expect(primitiveScale("#000000").anchorStep).toBe(950);
   });
   it("evaluates 30 secondary candidates and 4320 pairs, with adaptive secondary chroma", () => {
-    const vivid = generatePalette("#015cfc", "near-harmony").tokens.system;
-    const muted = generatePalette("#8090a0", "near-harmony").tokens.system;
+    const vivid = generatePalette("#015cfc", "soft-harmony").tokens.system;
+    const muted = generatePalette("#8090a0", "soft-harmony").tokens.system;
     for (const system of [vivid, muted]) {
       expect(system.diagnostics.secondary).toHaveLength(30);
       expect(system.diagnostics.accent).toHaveLength(540);
@@ -82,17 +80,12 @@ describe("adaptive UI color system", () => {
     const ratio = (system: typeof vivid) => parseToOklch(system.actions.secondary.default).c / system.analysis.color.c;
     expect(ratio(vivid)).toBeLessThan(ratio(muted));
   });
-  it("changes the split accent side when secondary moves to the opposite side", () => {
-    const p = colorAt(0.62, 0.1, 260);
-    const pick = (h: number) => generateAccentCandidates(p, colorAt(0.75, 0.05, h), "split-contrast").sort((a, b) => b.score - a.score)[0].color;
-    expect(pick(220).h).not.toBe(pick(300).h);
-    for (const h of [220, 300]) expect(hueDistance(pick(h).h, h)).toBeGreaterThan(140);
-  });
   it("keeps tokens in gamut and validates rendered pairs in both modes", () => {
     const rgb = converter("rgb");
     for (const hex of INPUTS) for (const concept of PALETTE_CONCEPTS) for (const mode of ["light", "dark"] as const) {
       const palette = generatePalette(hex, concept.id, mode), t = palette.tokens, sys = t.system;
-      expect(t.core.primary).toBe(hex);
+      // The picked color keeps its exact value in whichever role it took (메인 → primary, 베이스 → secondary, 포인트 → accent).
+      expect(t.core[({ main: "primary", base: "secondary", point: "accent" } as const)[palette.inputRole]]).toBe(hex);
       const actionsPassAA = Object.values(sys.actions).every(action =>
         [ [action.on, action.default], [action.onHover, action.hover], [action.onPressed, action.pressed] ]
           .every(([ink, fill]) => contrastRatio(ink, fill) >= 4.5));

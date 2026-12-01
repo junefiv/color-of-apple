@@ -12,7 +12,7 @@ const widths: Record<Exclude<PageFrame["mode"], "full">, number[]> = { contained
 const backdrops: { value: PageFrame["backdrop"]; label: string; swatch: string }[] = [
   { value: "subtle", label: "은은한", swatch: "var(--color-bg-subtle,#f4f4f6)" },
   { value: "surface", label: "기본", swatch: "var(--color-surface-default,#fff)" },
-  { value: "primary", label: "Primary", swatch: "var(--color-primary-default)" },
+  { value: "primary", label: "메인", swatch: "var(--color-primary-default)" },
   { value: "inverse", label: "다크", swatch: "var(--color-surface-inverse,#1d1d22)" },
 ];
 

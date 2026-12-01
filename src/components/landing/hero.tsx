@@ -125,7 +125,7 @@ export function Hero() {
           <div className="landing-palette-strip">
             <span data-color="primary" /><span data-color="secondary" /><span data-color="accent" />
           </div>
-          <div className="landing-palette-labels"><span>PRIMARY</span><span>SECONDARY</span><span>ACCENT</span></div>
+          <div className="landing-palette-labels"><span>MAIN</span><span>BASE</span><span>POINT</span></div>
         </div>
 
         <div className="landing-card-preview landing-demo-card">
@@ -134,7 +134,7 @@ export function Hero() {
             <i />
             <div><strong>Color system</strong><span>Ready for your UI</span></div>
           </div>
-          <span className="landing-mini-button">Primary action</span>
+          <span className="landing-mini-button">Main action</span>
         </div>
 
         <div className="landing-extra-previews">

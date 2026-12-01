@@ -6,7 +6,7 @@ import { decodeShare } from "@/lib/share/encode";
 import { useMatchuStore } from "@/lib/store";
 
 const preview = {
-  input: { ...DEFAULT_INPUT, hex: "#F15C5C" }, selectedPaletteId: "analog",
+  input: { ...DEFAULT_INPUT, hex: "#F15C5C" }, selectedPaletteId: "trio-pop",
   overrides: { "primary.default": "#336699" },
   tokenSnapshot: { "primary.default": "#336699", "text.primary": "#111111" },
   platform: "app" as const, previewTab: "components" as const,

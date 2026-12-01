@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { SemanticTokens } from "@/lib/color-engine";
+import { useMatchuStore } from "@/lib/store";
 import { PrimaryApplePicker } from "./primary-apple-picker";
 import { AppleCommentBubble } from "./apple-comment-bubble";
 
@@ -13,6 +14,9 @@ export function PaletteControls({ theme, commentTheme, locale, savedProject, res
   resetNonce: number;
   onGenerate: (hex: string) => void;
 }) {
+  // The picker shows the color the person chose. In a role-based palette it may sit in 베이스 or 포인트,
+  // so the primary (메인) token is not always that color.
+  const pickedHex = useMatchuStore((state) => state.input.hex);
   const [hopNonce, setHopNonce] = useState(0);
   const [appleHopping, setAppleHopping] = useState(false);
   const registerHop = useCallback(() => setHopNonce((value) => value + 1), []);
@@ -21,7 +25,7 @@ export function PaletteControls({ theme, commentTheme, locale, savedProject, res
     <section className="palette-control-card" aria-label={locale === "ko" ? "팔레트 설정" : "Palette settings"}>
       <div className="palette-control-comment">
         <PrimaryApplePicker
-          hex={theme.primary.default}
+          hex={pickedHex || theme.primary.default}
           locale={locale}
           savedProject={savedProject}
           onGenerate={onGenerate}
