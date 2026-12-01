@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Palette } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Eye, LayoutTemplate, Palette } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { CommunityPanel } from "@/components/community/community-panel";
@@ -37,6 +37,8 @@ import { ProjectLibraryDialog } from "./project-library-dialog";
 import { PaletteControls } from "./palette-controls";
 import { PalettePicker } from "@/components/flow/palette-picker";
 import { LayoutBuilder } from "@/components/builder/layout-builder";
+
+const BUILD_MODE_KEY = "coa-builder-mode";
 
 function sameOverrides(left: Record<string, string>, right: Record<string, string>) {
   const entries = Object.entries(left);
@@ -121,6 +123,13 @@ export function Workbench({
   const [previewDockMounted, setPreviewDockMounted] = useState(false);
   const [previewDockOpen, setPreviewDockOpen] = useState(false);
   const [building, setBuilding] = useState(initialBuilder);
+  // A refresh keeps the build mode for this tab, so a page in progress does not seem to vanish.
+  useEffect(() => {
+    try { if (mode === "edit" && sessionStorage.getItem(BUILD_MODE_KEY) === "build") setBuilding(true); } catch { /* Storage may be unavailable. */ }
+  }, [mode]);
+  useEffect(() => {
+    try { sessionStorage.setItem(BUILD_MODE_KEY, building ? "build" : "preview"); } catch { /* Storage may be unavailable. */ }
+  }, [building]);
 
   const generatedResult = useColorSystem(input, selectedPaletteId);
   const communityGenerated = useColorSystem(
@@ -421,6 +430,8 @@ export function Workbench({
   }
 
   function startNewPalette() {
+    // A new palette starts from the samples again.
+    try { sessionStorage.removeItem(BUILD_MODE_KEY); } catch { /* Storage may be unavailable. */ }
     useMatchuStore.getState().resetSession();
     router.push("/");
   }
@@ -481,46 +492,44 @@ export function Workbench({
     setPreviewTab("overview");
   }
 
-  // Preview / build are modes of a platform, so they hang under the Web and App chips.
-  function platformModeMenu(target: "web" | "app") {
+  const switchColors = {
+    "--studio-switch-fill": effectivePrimary,
+    "--studio-switch-on": chooseOnColor(effectivePrimary),
+  } as CSSProperties;
+
+  // Looking at the samples and building a page are the two things to do with a palette, so the
+  // switch between them stays on screen. From the UI kit either choice returns to the web/app view.
+  function selectMode(build: boolean) {
+    if (view === "components") { leaveUiKit(); setPreviewTab("overview"); }
+    setBuilding(build);
+  }
+
+  function modeSwitch() {
+    if (mode !== "edit" || showingCommunity) return null;
     const items = [
-      { key: "preview", label: copy.preview.modePreview, build: false },
-      { key: "build", label: copy.preview.modeBuild, build: true },
+      { key: "preview", label: copy.preview.modePreview, build: false, icon: Eye },
+      { key: "build", label: copy.preview.modeBuild, build: true, icon: LayoutTemplate },
     ];
     return (
-      <ul className="studio-nav-menu" aria-label={copy.preview.modes}>
+      <div className="studio-mode" role="radiogroup" aria-label={copy.preview.modes} style={switchColors}>
         {items.map(item => (
-          <li key={item.key}>
-            <button
-              type="button"
-              aria-pressed={view === target && building === item.build}
-              onClick={(event) => {
-                selectPlatform(target);
-                setBuilding(item.build);
-                event.currentTarget.blur();
-              }}
-            >
-              {item.label}
-            </button>
-          </li>
+          <button
+            key={item.key}
+            type="button"
+            role="radio"
+            aria-checked={view !== "components" && building === item.build}
+            data-mode={item.key}
+            onClick={() => selectMode(item.build)}
+          >
+            <item.icon size={15} aria-hidden />
+            <span>{item.label}</span>
+          </button>
         ))}
-      </ul>
+      </div>
     );
   }
 
-  // A mouse click on a chip or a menu item closes the mode menu; it opens again once the pointer
-  // leaves and comes back. Keyboard clicks (detail 0) keep it open so the items stay reachable.
-  const modeMenuDismiss = {
-    onClickCapture: (event: ReactMouseEvent<HTMLDivElement>) => {
-      if (event.detail > 0) event.currentTarget.dataset.menuClosed = "true";
-    },
-    onPointerLeave: (event: ReactPointerEvent<HTMLDivElement>) => {
-      delete event.currentTarget.dataset.menuClosed;
-    },
-  };
-
-  function previewViewSwitch(withModes = false) {
-    const canBuild = withModes && mode === "edit" && !showingCommunity;
+  function previewViewSwitch() {
     return (
     <div
       className="studio-nav"
@@ -528,32 +537,23 @@ export function Workbench({
       aria-label={copy.result.platforms}
       data-view={view}
       data-mobile-preview={(mobilePreviewOnly && !building) || undefined}
-      style={{
-        "--studio-switch-fill": effectivePrimary,
-        "--studio-switch-on": chooseOnColor(effectivePrimary),
-      } as CSSProperties}
+      style={switchColors}
     >
       {showingCommunity ? <span className="community-readonly">{copy.community.readonly}</span> : null}
       {!mobilePreviewOnly || building ? (
-        <div className="studio-nav-item" {...modeMenuDismiss}>
-          <ChromeChip
-            active={view === "web"}
-            matched={hasMatched}
-            onClick={() => selectPlatform("web")}
-            label={copy.result.web}
-          />
-          {canBuild ? platformModeMenu("web") : null}
-        </div>
-      ) : null}
-      <div className="studio-nav-item" {...modeMenuDismiss}>
         <ChromeChip
-          active={view === "app"}
+          active={view === "web"}
           matched={hasMatched}
-          onClick={() => selectPlatform("app")}
-          label={copy.result.app}
+          onClick={() => selectPlatform("web")}
+          label={copy.result.web}
         />
-        {canBuild ? platformModeMenu("app") : null}
-      </div>
+      ) : null}
+      <ChromeChip
+        active={view === "app"}
+        matched={hasMatched}
+        onClick={() => selectPlatform("app")}
+        label={copy.result.app}
+      />
       <ChromeChip
         active={view === "components"}
         matched={hasMatched}
@@ -580,7 +580,8 @@ export function Workbench({
           <div className="workbench-preview-stage">
           <div className="workbench-preview-toolbar" ref={previewToolbarRef} inert={previewToolbarHidden || undefined} aria-hidden={previewToolbarHidden || undefined}>
             <div className="workbench-preview-toolbar-end">
-              {previewViewSwitch(true)}
+              {modeSwitch()}
+              {previewViewSwitch()}
               {showGenrePicker && !previewToolbarHidden ? <GenrePicker /> : null}
               {showPalettePicker && !previewToolbarHidden ? <PalettePicker hex={input.hex} variant="panel" /> : null}
             </div>
@@ -597,6 +598,7 @@ export function Workbench({
           </div>
           {previewDockMounted ? (
             <div className="workbench-preview-dock" data-state={previewDockOpen ? "open" : "closed"} role="region" aria-hidden={previewDockOpen ? undefined : true} aria-label={locale === "ko" ? "미리보기 조작" : "Preview controls"}>
+              {modeSwitch()}
               {previewViewSwitch()}
               {showGenrePicker ? <GenrePicker /> : null}
               {showPalettePicker ? <PalettePicker hex={input.hex} variant="panel" /> : null}

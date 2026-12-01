@@ -7,7 +7,7 @@ import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useSettingsFocus, type EditFocus } from "./settings-focus";
 import { ImagePicker } from "./image-picker";
 import { IconOptions } from "./icons";
-import { subItem, type HeaderAccent, type HeaderConfig, type HeaderIcon, type HeaderSubItem, type HeaderSurface } from "@/lib/header-config";
+import { subItem, type HeaderAccent, type HeaderConfig, type HeaderIcon, type HeaderScroll, type HeaderSubItem, type HeaderSurface } from "@/lib/header-config";
 
 export const surfaces: { value: HeaderSurface; label: string; swatch: string }[] = [
   { value: "surface", label: "기본", swatch: "var(--color-surface-default,#fff)" },
@@ -39,7 +39,9 @@ export function HeaderSettings({ config, onChange, preview, onPreview, focus }: 
   return <div className="lb-hd-settings" ref={root}>
     <section data-part="placement"><strong>위치</strong><p>PC 미리보기에서 헤더 핸들을 잡고 화면 왼쪽·오른쪽 끝으로 끌면 사이드 내비가 되고, 페이지 안으로 다시 끌어 놓으면 상단 헤더로 돌아와요. 폰에서는 항상 상단 바예요.</p>
       <div className="lb-hd-segment" role="radiogroup" aria-label="헤더 위치">{([["top", "상단"], ["left", "왼쪽 사이드"], ["right", "오른쪽 사이드"]] as const).map(([value, label]) =>
-        <button key={value} type="button" role="radio" aria-checked={config.placement === value} onClick={() => set({ placement: value })}>{label}</button>)}</div></section>
+        <button key={value} type="button" role="radio" aria-checked={config.placement === value} onClick={() => set({ placement: value })}>{label}</button>)}</div>
+      {!side && <div className="lb-two-fields">{([["scroll", "스크롤할 때 · PC"], ["mobileScroll", "스크롤할 때 · 모바일"]] as const).map(([key, label]) =>
+        <label className="lb-field" key={key}>{label}<select value={config[key] ?? "flow"} onChange={e => set({ [key]: e.target.value as HeaderScroll })}><option value="sticky">위에 고정</option><option value="flow">함께 스크롤</option></select></label>)}</div>}</section>
 
     <section data-part="logo"><strong>로고와 메뉴 배치</strong>
       {!side && <label className="lb-field">배치<select value={config.arrangement} onChange={e => set({ arrangement: e.target.value as HeaderConfig["arrangement"] })}>

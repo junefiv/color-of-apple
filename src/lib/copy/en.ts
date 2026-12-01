@@ -126,8 +126,8 @@ export const en: Copy = {
     overview: "Find a class",
     components: "UI Kit",
     modes: "View mode",
-    modePreview: "Preview",
-    modeBuild: "Build",
+    modePreview: "View samples",
+    modeBuild: "Build my page",
     states: "States",
     colors: "Colors",
     screens: {

@@ -1,4 +1,5 @@
 import type { LibraryItemId } from "./catalog";
+import { HOMAGE, type HomageId } from "./homage";
 import { REVEAL_DIRECTIONS, REVEAL_FITS, revealCount, revealImage, DEFAULT_REVEAL_IMAGE } from "./reveal";
 export type SettingValue = string | number | boolean;
 export type ComponentOptions = Record<string, SettingValue>;
@@ -35,6 +36,7 @@ export const COMPONENT_SETTINGS: Record<LibraryItemId, readonly Setting[]> = {
     { key: "columns", kind: "number", initial: 6, min: 1, max: 12 },
     { key: "rows", kind: "number", initial: 4, min: 1, max: 12 },
   ],
+  ...Object.fromEntries(Object.entries(HOMAGE).map(([id, def]) => [id, def.settings])) as Record<HomageId, readonly Setting[]>,
 };
 export function defaultOptions(id: LibraryItemId): ComponentOptions {
   return Object.fromEntries(COMPONENT_SETTINGS[id].map(setting => [setting.key, setting.initial]));

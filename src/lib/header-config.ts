@@ -12,6 +12,8 @@ export type HeaderSubStyle = "text" | "desc" | "thumb";
 export type HeaderMotion = "none" | "fade" | "slide" | "reveal";
 // Top bar, or a full-height navigation column beside the page.
 export type HeaderPlacement = "top" | "left" | "right";
+// While the page scrolls a top header stays on screen or leaves with the page.
+export type HeaderScroll = "sticky" | "flow";
 export const headerIcons = ["star", "sparkles", "heart", "shield", "leaf", "building", "users", "phone", "map", "calendar", "book", "gift"] as const;
 export type HeaderIcon = typeof headerIcons[number] | "";
 export type HeaderMobileMenu = "overlay" | "expand" | "drawer" | "split";
@@ -50,6 +52,9 @@ export type HeaderConfig = {
   motion: HeaderMotion;
   dim: boolean;
   placement: HeaderPlacement;
+  // Absent on headers saved before the setting existed; those keep scrolling with the page.
+  scroll?: HeaderScroll;
+  mobileScroll?: HeaderScroll;
   promo: boolean;
   promoTitle: string;
   promoText: string;
@@ -70,13 +75,13 @@ const cloneItems = (items: HeaderMenuItem[]) => items.map(item => ({ ...item, ch
 export function defaultHeader(mobileMenu: HeaderMobileMenu = "overlay"): HeaderConfig {
   return { arrangement: "menu-right", submenu: "dropdown", trigger: "hover", mobileMenu, mobileLogo: "left", surface: "surface", panel: "surface", accent: "primary", active: "text",
     logo: "wordmark", logoText: "Brand", items: cloneItems(headerItems), topBar: false, search: false, language: false, login: false, cta: "", sitemap: false, divider: true,
-    subStyle: "text", motion: "fade", dim: false, placement: "top", promo: false, promoTitle: "이달의 이벤트", promoText: "새 시즌 혜택을 확인하세요", promoCta: "자세히 보기", promoImage: "" };
+    subStyle: "text", motion: "fade", dim: false, placement: "top", scroll: "sticky", mobileScroll: "sticky", promo: false, promoTitle: "이달의 이벤트", promoText: "새 시즌 혜택을 확인하세요", promoCta: "자세히 보기", promoImage: "" };
 }
 
 // Fills options added after the first saved headers and upgrades plain-string depth-2 entries.
 export function withHeaderDefaults(config: Partial<HeaderConfig> & Pick<HeaderConfig, "items">, mobileMenu?: HeaderMobileMenu): HeaderConfig {
   const items = config.items.map(item => ({ label: item.label, children: (item.children as (HeaderSubItem | string)[]).map(child => typeof child === "string" ? subItem(child) : subItem(child.label, child)) }));
-  return { ...defaultHeader(mobileMenu), ...config, items };
+  return { ...defaultHeader(mobileMenu), scroll: "flow", mobileScroll: "flow", ...config, items };
 }
 
 export type HeaderPreset = { key: string; name: string; note: string; config: Partial<HeaderConfig> };
@@ -99,8 +104,8 @@ export const headerPresets: HeaderPreset[] = [
 export function applyHeaderPreset(config: HeaderConfig, preset: HeaderPreset): HeaderConfig {
   // Presets reshape structure and color, but keep the user's own logo, menu and promo copy, and
   // the placement the user dragged it into unless the preset is itself about placement.
-  const { logo, logoText, logoImage, items, placement, promoTitle, promoText, promoCta, promoImage } = config;
-  return { ...defaultHeader(), placement, ...preset.config, logo, logoText, logoImage, items, promoTitle, promoText, promoCta, promoImage, texts: config.texts };
+  const { logo, logoText, logoImage, items, placement, scroll, mobileScroll, promoTitle, promoText, promoCta, promoImage } = config;
+  return { ...defaultHeader(), placement, ...preset.config, scroll, mobileScroll, logo, logoText, logoImage, items, promoTitle, promoText, promoCta, promoImage, texts: config.texts };
 }
 
 const options: { [K in keyof HeaderConfig]?: readonly string[] } = {
@@ -117,10 +122,12 @@ const options: { [K in keyof HeaderConfig]?: readonly string[] } = {
   accent: ["primary", "secondary", "accent"],
   active: ["text", "underline", "pill"],
   logo: ["wordmark", "symbol", "slot"],
+  scroll: ["sticky", "flow"],
+  mobileScroll: ["sticky", "flow"],
 };
 const text = (value: unknown, max: number) => typeof value === "string" && value.length <= max;
 // Options added after the first saved headers may be absent; withHeaderDefaults() fills them.
-const laterKeys = ["subStyle", "motion", "dim", "placement", "promo", "promoTitle", "promoText", "promoCta", "promoImage", "logoImage"];
+const laterKeys = ["scroll", "mobileScroll", "subStyle", "motion", "dim", "placement", "promo", "promoTitle", "promoText", "promoCta", "promoImage", "logoImage"];
 function validSubItem(child: unknown): boolean {
   if (typeof child === "string") return child.length <= 40;
   if (!child || typeof child !== "object") return false;

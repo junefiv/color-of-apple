@@ -135,9 +135,9 @@ export function parentOf(nodes: LayoutNode[], id: string, parent: string | null 
 // Layouts offered in the component library: a band that stacks components, or a row/grid of cells.
 export const layoutPresets = [
   { key: "band", name: "1단", note: "컴포넌트를 위에서 아래로" },
-  { key: "two", name: "2단", note: "칸 두 개를 나란히" },
-  { key: "three", name: "3단", note: "칸 세 개를 나란히" },
-  { key: "grid", name: "그리드 2×2", note: "칸 네 개를 바둑판으로" },
+  { key: "two", name: "2단", note: "빈 칸 두 개 · 칸마다 내용을 넣어요" },
+  { key: "three", name: "3단", note: "빈 칸 세 개 · 칸마다 내용을 넣어요" },
+  { key: "grid", name: "그리드 2×2", note: "빈 칸 네 개 · 칸마다 내용을 넣어요" },
 ] as const;
 export type LayoutPresetKey = typeof layoutPresets[number]["key"];
 export const isLayoutPreset = (key: string): key is LayoutPresetKey => layoutPresets.some(p => p.key === key);

@@ -150,3 +150,69 @@
 .lb-popover[data-preview] li[data-selected]{border-color:#202027;box-shadow:0 0 0 1px #202027}
 .lb-popover[data-preview] li[data-selected]>svg{display:block;position:absolute;top:10px;right:10px;z-index:1;opacity:1;padding:3px;border-radius:50%;background:#202027;color:#fff;width:20px;height:20px}
 @media (max-width:760px){.lb-choice-preview{display:flex;margin-top:10px}.lb-choice-preview>.lb-thumb{display:none}}
+
+/* Recipes and guidance: toolbar buttons, the start sheet, one-click section chips, empty-cell signs. */
+.lb-history .lb-recipe-open,.lb-history .lb-recipe-again{gap:5px;padding:5px 10px;border:1px solid #e1e1e8;border-radius:999px;color:#4c4c58;font-size:12px;white-space:nowrap}
+.lb-history .lb-recipe-open b,.lb-history .lb-recipe-again b{font-weight:600}
+.lb-history .lb-recipe-open:hover{background:#f3f3f7;border-color:#c9c9d3}
+.lb-history .lb-recipe-again{background:#202027;border-color:#202027;color:#fff}
+.lb-history .lb-recipe-again:hover{background:#000}
+.lb-history .lb-recipe-open:focus-visible,.lb-history .lb-recipe-again:focus-visible{outline:2px solid #6b6bf2;outline-offset:2px}
+.lb-start-sheet{position:absolute;inset:0;z-index:40;display:flex;align-items:flex-start;justify-content:center;padding:28px 18px;overflow:auto;overscroll-behavior:contain;background:rgb(246 246 249/84%);backdrop-filter:blur(3px)}
+.lb-start-card{position:relative;display:grid;gap:12px;width:min(660px,100%);margin:auto;padding:22px;border:1px solid #e2e2e9;border-radius:16px;background:#fff;box-shadow:0 18px 48px rgb(22 22 28/14%)}
+.lb-start-head{padding-right:34px}
+.lb-start-head h2{margin:0;font-size:18px;font-weight:650;color:#26262e}
+.lb-start-head p{margin:5px 0 0;font-size:12.5px;line-height:1.6;color:#7d7d89}
+.lb-start-head>button{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:50%;background:none;color:#8a8a96}
+.lb-start-head>button:hover{background:#f0f0f4}
+.lb-start-surprise{display:flex;align-items:center;gap:13px;padding:15px 16px;border:0;border-radius:12px;background:var(--color-primary-default,#202027);color:var(--color-primary-on,#fff);text-align:left;transition:filter .15s,transform .15s}
+.lb-start-surprise:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.lb-start-surprise>svg{flex-shrink:0}
+.lb-start-surprise>span{display:grid;gap:3px}
+.lb-start-surprise b{font-size:15px;font-weight:650}
+.lb-start-surprise small{font-size:12px;line-height:1.5}
+.lb-start-card h3{margin:6px 0 0;font-size:12px;font-weight:600;color:#8a8a96}
+.lb-start-recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.lb-start-recipe{display:flex;flex-direction:column;border:1px solid #e3e3ea;border-radius:10px;background:#fbfbfc;color:#2c2c35;transition:border-color .15s,box-shadow .15s,background-color .15s}
+.lb-start-recipe:hover,.lb-start-recipe:focus-within{border-color:#a9a9b6;background:#fff;box-shadow:0 4px 14px rgb(22 22 28/8%)}
+.lb-start-recipe-main{flex:1;display:grid;align-content:start;gap:3px;padding:12px 13px;border:0;border-radius:10px;background:none;color:inherit;text-align:left}
+.lb-start-tones{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:0 11px 11px}
+.lb-start-tones>small{width:100%;font-size:11px;color:#9a9aa6}
+.lb-start-tones>button{padding:4px 10px;border:1px solid #d9d9e1;border-radius:999px;background:#fff;color:#3c3c46;font-size:11.5px;font-weight:600}
+.lb-start-tones>button:hover{border-color:#202027;background:#202027;color:#fff}
+.lb-start-card h3>small{display:block;margin-top:3px;font-size:11.5px;font-weight:400;color:#a0a0ab}
+.lb-start-recipes b{font-size:13.5px;font-weight:650}
+.lb-start-recipes small{font-size:11.5px;color:#7d7d89}
+.lb-start-blank{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1px dashed #d6d6de;border-radius:10px;background:none;color:#62626d;font-size:12.5px}
+.lb-start-blank:hover{background:#f6f6f9;color:#2c2c35}
+.lb-start-sheet button{cursor:pointer;font-family:inherit}
+.lb-start-sheet button:focus-visible{outline:2px solid #6b6bf2;outline-offset:2px}
+.lb-tree-node>small.lb-tree-empty{color:#b26a14}
+button.lb-root-drop{display:flex;width:100%;align-items:center;justify-content:center;gap:5px;background:none;color:#7d7d89;font-family:inherit;cursor:pointer}
+button.lb-root-drop:hover{color:#303039;border-color:#b9b9c4}
+button.lb-root-drop:focus-visible{outline:2px solid #6b6bf2;outline-offset:1px}
+.lb-empty-note{flex-shrink:0;padding:4px 10px;border:1px solid #f0c98a;border-radius:999px;background:#fff7e8;color:#8a5a12;font-size:11.5px;font-weight:600;cursor:pointer}
+.lb-empty-note:hover{background:#ffefd1}
+.lb-quick-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:calc(6 * var(--lb-unscale))}
+.lb-quick-row button{display:inline-flex;align-items:center;gap:.3em;padding:.55em 1em;border:calc(1 * var(--lb-unscale)) solid #c9c9d3;border-radius:999px;background:#fff;color:#33333c;font-family:inherit;font-size:calc(12.5 * var(--lb-unscale));font-weight:600;cursor:pointer}
+.lb-quick-row button svg{width:1.1em;height:1.1em}
+.lb-quick-row button:hover{border-color:#202027;background:#f4f4f7}
+.lb-quick-row button:focus-visible{outline:calc(2 * var(--lb-unscale)) solid #6b6bf2;outline-offset:calc(2 * var(--lb-unscale))}
+@media(max-width:1100px){.lb-history .lb-recipe-open b,.lb-history .lb-recipe-again b{display:none}.lb-history .lb-recipe-open,.lb-history .lb-recipe-again{padding:5px 7px}}
+@media(max-width:700px){.lb-start-sheet{padding:14px 10px}.lb-start-card{padding:16px}.lb-empty-note{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.lb-start-surprise,.lb-start-recipe{transition:none}.lb-start-surprise:hover{transform:none}}
+/* Second pass: the name field of the start sheet and a hint that is easy to read. */
+.lb-start-name{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:#3c3c46}
+.lb-start-name>span>small{font-weight:400;color:#9a9aa6}
+.lb-start-name>input{width:100%;padding:9px 11px;border:1px solid #dcdce4;border-radius:9px;background:#fcfcfd;color:#26262e;font:inherit;font-weight:500;font-size:13.5px;outline:none}
+.lb-start-name>input:focus-visible{border-color:#6b6bf2;box-shadow:0 0 0 3px rgb(107 107 242/18%)}
+.lb-start-name>small{font-size:11.5px;font-weight:400;color:#8a8a96}
+.lb-stage-description[data-hint]>span{padding:5px 11px;border-radius:999px;background:#fff;border:1px solid #e1e1e8;color:#3c3c46;font-size:12.5px;font-weight:500}
+.lb-container-actions{margin-top:10px}
+/* PC and phone side by side from the start: the phone keeps a narrow column and the PC takes the rest.
+   When the stage is too narrow for both, only the screen being edited shows. */
+.lb-compare>.lb-device-area:last-child{flex:0 0 clamp(220px,27%,330px)}
+.lb-steps button>svg{flex-shrink:0}
+.lb-steps button:disabled{opacity:.45;cursor:default}
+.lb-stage-footer>small{color:#a4a4ae;font-size:11.5px}
+@media(max-width:1100px){.lb-compare>.lb-device-area:not(.active){display:none}.lb-compare>.lb-device-area:last-child{flex:1}}

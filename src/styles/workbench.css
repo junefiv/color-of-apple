@@ -105,79 +105,87 @@
   font-weight: 500;
 }
 
-.studio-nav-item {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-}
-
-/* Hover/focus reveals the platform's modes beneath its chip, like a nested list. */
-.studio-nav-menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 0.5rem);
-  left: 50%;
-  display: grid;
-  min-width: 6.5rem;
+/* Viewing samples vs. building a page: always visible beside the platform switch. */
+.studio-mode {
+  --studio-switch-fill: var(--match-primary, var(--neutral-900));
+  --studio-switch-on: #fff;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
   gap: 2px;
-  margin: 0;
+  height: 2.5rem;
   padding: 4px;
-  list-style: none;
-  border: 1px solid color-mix(in oklab, var(--text-primary) 12%, transparent);
-  border-radius: 0.75rem;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
   background: var(--surface);
-  box-shadow: 0 8px 24px color-mix(in oklab, var(--text-primary) 14%, transparent);
-  opacity: 0;
-  visibility: hidden;
-  transform: translate(-50%, -4px);
-  transition: opacity 160ms ease, transform 160ms ease, visibility 0s linear 160ms;
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--text-primary) 8%, transparent);
 }
 
-/* Bridges the gap so the pointer can travel from chip to menu. */
-.studio-nav-menu::before {
-  position: absolute;
-  inset: -0.6rem 0 100%;
-  content: "";
-}
-
-.studio-nav-item:not([data-menu-closed]):hover .studio-nav-menu,
-.studio-nav-item:has(:focus-visible) .studio-nav-menu {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
-  transition: opacity 160ms ease, transform 160ms ease;
-}
-
-.studio-nav-menu button {
-  display: block;
-  width: 100%;
-  padding: 0.45rem 0.65rem;
-  border-radius: 0.5rem;
+.studio-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 0 0.85rem;
+  border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
-  font: 500 12px/1.2 var(--font-ui);
-  text-align: left;
+  font: 600 12.5px/1 var(--font-ui);
   white-space: nowrap;
+  transition: background 200ms ease, color 200ms ease, box-shadow 200ms ease;
 }
 
-.studio-nav-menu button:hover {
-  background: color-mix(in oklab, var(--text-primary) 6%, transparent);
+.studio-mode button svg {
+  flex-shrink: 0;
+}
+
+/* The build choice reads as an invitation even while the samples are showing. */
+.studio-mode button[data-mode="build"]:not([aria-checked="true"]) {
   color: var(--text-primary);
 }
 
-.studio-nav-menu button[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--text-primary) 8%, transparent);
+.studio-mode button:hover:not([aria-checked="true"]) {
+  background: color-mix(in oklab, var(--text-primary) 7%, transparent);
   color: var(--text-primary);
-  font-weight: 600;
 }
 
-.studio-nav-menu button:focus-visible {
-  outline: 2px solid var(--text-primary);
-  outline-offset: -2px;
+.studio-mode button[aria-checked="true"] {
+  background: var(--studio-switch-fill);
+  color: var(--studio-switch-on);
+  box-shadow: 0 4px 12px color-mix(in oklab, var(--studio-switch-fill) 28%, transparent);
+}
+
+.studio-mode button:focus-visible {
+  outline: 2px solid var(--studio-switch-fill);
+  outline-offset: 2px;
+}
+
+.workbench-preview-toolbar-end .studio-mode {
+  height: 2.15rem;
+  border-color: color-mix(in oklab, var(--text-primary) 12%, transparent);
+  box-shadow: 0 3px 12px color-mix(in oklab, var(--text-primary) 10%, transparent);
+}
+
+.workbench-preview-dock .studio-mode {
+  height: 2.15rem;
+  justify-content: stretch;
+  border-color: color-mix(in oklab, var(--text-primary) 12%, transparent);
+  box-shadow: none;
+}
+
+.workbench-preview-dock .studio-mode button {
+  flex: 1 1 0;
+  justify-content: center;
+  padding: 0 0.6rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio-nav-menu { transition: none; }
+  .studio-mode button { transition: none; }
+}
+
+@media (max-width: 640px) {
+  .workbench-preview-toolbar-end .studio-mode { flex: 1 1 100%; }
+  .workbench-preview-toolbar-end .studio-mode button { flex: 1 1 0; justify-content: center; padding: 0 0.5rem; }
 }
 
 .studio-remake {

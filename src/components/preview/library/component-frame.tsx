@@ -9,6 +9,7 @@ import { mountReveal } from "./reveal-motion";
 import { revealDirection, revealIndex, revealSpan, revealStep } from "./reveal";
 import { playSlime } from "./slime-motion";
 import { usePreviewTheme } from "../theme-scope";
+import { HOMAGE, isHomage, type HomageId } from "./homage";
 export function variantStyle(value: string, theme: CSSProperties = {}): CSSProperties {
   const { fill, ink } = variantColors(value, theme);
   return { background: fill, color: ink };
@@ -18,17 +19,18 @@ export function ComponentFrame({ id, options, onOptionChange, ko = false }: {
 }) {
   const theme = usePreviewTheme();
   const source = componentSources(id, options, ko, theme);
+  if (isHomage(id)) return <HomageFrame id={id} source={source} />;
   if (id === "slime-toggle") return <SlimeFrame source={source} options={options} onOptionChange={onOptionChange} ko={ko} />;
   if (id === "glass-drop") return <GlassFrame source={source} options={options} />;
   if (id === "image-reveal") return <RevealFrame source={source} />;
   return <FoldFrame source={source} options={options} />;
 }
 
-function Configured({ fitKey, children, ...props }: { fitKey: string; children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+function Configured({ fitKey, target = ":scope > :not(style)", children, ...props }: { fitKey: string; target?: string; children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const host = ref.current;
-    const item = host?.querySelector(":scope > :not(style)") as HTMLElement | null;
+    const item = host?.querySelector(target) as HTMLElement | null;
     if (!host || !item) return;
     const fit = () => {
       item.style.fontSize = "";
@@ -48,8 +50,21 @@ function Configured({ fitKey, children, ...props }: { fitKey: string; children: 
       window.removeEventListener("resize", fit);
       item.style.fontSize = "";
     };
-  }, [fitKey]);
+  }, [fitKey, target]);
   return <div ref={ref} {...props} className="lk-configured">{children}</div>;
+}
+
+function HomageFrame({ id, source }: { id: HomageId; source: ReturnType<typeof componentSources> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const mount = HOMAGE[id].mount;
+  useEffect(() => {
+    const root = ref.current?.firstElementChild as HTMLElement | null;
+    if (mount && root) return mount(root) ?? undefined;
+  }, [mount, source.html]);
+  return <Configured fitKey={source.scope + source.html} target=".lk-homage > *" data-component={id}>
+    <style>{source.css}</style>
+    <div ref={ref} className="lk-homage" dangerouslySetInnerHTML={{ __html: source.html }} />
+  </Configured>;
 }
 
 function FoldFrame({ source, options }: { source: ReturnType<typeof componentSources>; options: ComponentOptions }) {
